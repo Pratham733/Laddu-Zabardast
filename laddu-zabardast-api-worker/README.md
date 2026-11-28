@@ -25,7 +25,7 @@ Wrangler starts a local server, normally on port 8787. The build command perform
 - Set `RESEND_API_KEY` as a Worker secret, `ORDER_EMAIL_FROM` to a sender on a verified domain, and `ORDER_EMAIL_ADMIN` to the fulfillment address. Optional `ORDER_EMAIL_REPLY_TO` handles replies. Set `PASSWORD_RESET_WEB_ORIGIN` to the storefront origin. The Worker uses Resend over HTTPS. Keep the existing local SMTP configuration for the Go debugger if desired.
 - Optional invoice settings are `INVOICE_SELLER_NAME`, `INVOICE_SELLER_ADDRESS`, and `INVOICE_BANK_DETAILS`. Set `STORE_CONTACT_EMAIL` and comma-separated `STORE_CONTACT_PHONES` for public support contacts. `R2_PUBLIC_BASE_URL` can point to the public **images** bucket. Keep the invoices bucket private.
 - Imported users retain stored roles. New accounts start as customers. Assign the intended admin's stored role only after verifying ownership. Existing customers sign in again after cutover. The Worker checks hashed, expiring session tokens in D1 and accepts either the HTTP-only cookie or the app's bearer token.
-- The Worker records recipient jobs at checkout and at cancellation or delivery. A scheduled handler retries failed sends. To inspect outstanding jobs, query `order_mail` for rows where `sent_at IS NULL`. Check provider delivery before replaying an ambiguous job, particularly after Resend's idempotency window.
+- The Worker attempts to send emails immediately after checkout, cancellation, or delivery. A scheduled handler checks for pending retries every six hours. To inspect outstanding jobs, query `order_mail` for rows where `sent_at IS NULL`. Check provider delivery before replaying an ambiguous job, particularly after Resend's idempotency window.
 
 ## Import existing data
 

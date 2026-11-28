@@ -1,12 +1,14 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "laddu-zabardast-api",
+	"workers_dev": false,
+	"preview_urls": false,
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
 	"triggers": {
 		"crons": [
-			"* * * * *"
+			"0 */6 * * *"
 		]
 	},
 	"main": "src/index.ts",
