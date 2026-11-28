@@ -1,0 +1,378 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { createTestHarness, unstable_splitSqlQuery } from "wrangler";
+import jpeg from "jpeg-js";
+import { PDFDocument } from "pdf-lib";
+const token = randomUUID();
+const harness = createTestHarness({
+  workers: [
+    {
+      configPath: "./wrangler.jsonc",
+      vars: {
+        GOOGLE_CLIENT_ID: "fixture",
+        GOOGLE_CALLBACK_URL: "https://api.example.com/auth/google/callback",
+        GOOGLE_WEB_ORIGIN: "https://ladduzabardast.com.de",
+      },
+      secrets: { GOOGLE_CLIENT_SECRET: "test-only" },
+    },
+    {
+      configPath: "./wrangler.diagnostics.jsonc",
+      secrets: { DIAGNOSTIC_TOKEN: token },
+    },
+  ],
+});
+try {
+  await harness.listen();
+  const api = harness.getWorker("laddu-zabardast-api");
+  const { DB } = await api.getEnv();
+  for (const file of (await readdir("migrations")).sort()) {
+    for (const sql of unstable_splitSqlQuery(
+      await readFile("migrations/" + file, "utf8")
+    ))
+      await DB.prepare(sql).run();
+  }
+  const product = {
+    id: "p1",
+    _id: "p1",
+    name: "100% Laddu",
+    available: true,
+    category: "laddu",
+    price: 40,
+  };
+  await DB.prepare("INSERT INTO products(packet) VALUES (?)")
+    .bind(JSON.stringify(product))
+    .run();
+  for (const path of [
+    "/products",
+    "/products?category=laddu",
+    "/products/search?q=%25",
+  ]) {
+    assert.deepEqual(await (await api.fetch(path)).json(), {
+      products: [product],
+    });
+  }
+  for (const path of [
+    "/products/p1",
+    "/get-product?productId=p1",
+    "/products/get-product?productId=p1",
+  ]) {
+    assert.deepEqual(await (await api.fetch(path)).json(), { product });
+  }
+  assert.equal((await api.fetch("/products/search?q=")).status, 400);
+  assert.deepEqual(
+    await (await api.fetch("/products?category=pickle")).json(),
+    { products: [] }
+  );
+  assert.deepEqual(await (await api.fetch("/storefront/settings")).json(), {
+    hiddenShortcuts: [],
+  });
+  assert.equal((await api.fetch("/storefront/contact")).status, 200);
+  assert.equal((await api.fetch("/banner")).status, 200);
+  assert.equal(
+    (
+      await api.fetch("/health", {
+        headers: { Origin: "https://other.example" },
+      })
+    ).status,
+    403
+  );
+  console.log("Catalog routes, validation, and origin policy passed");
+
+  const preflight = await api.fetch("/create-order", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://ladduzabardast.com.de",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "idempotency-key",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get("Access-Control-Allow-Headers"), /idempotency-key/i);
+
+  const postJson = (path, body, token) =>
+    api.fetch(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  const credentials = {
+    email: "buyer@example.com",
+    password: "fixture-password",
+    firstName: "Sample",
+    lastName: "Buyer",
+  };
+  const { token: session, user } = await (
+    await postJson("/signup", credentials)
+  ).json();
+  assert.ok(session && user.id);
+  assert.equal((await postJson("/signup", credentials)).status, 400);
+  assert.equal((await postJson("/login", credentials)).status, 200);
+  assert.equal(
+    (await postJson("/login", { ...credentials, password: "wrong" })).status,
+    400
+  );
+  const auth = { Authorization: "Bearer " + session };
+  assert.equal((await api.fetch("/profile", { headers: auth })).status, 200);
+  assert.equal(
+    (
+      await postJson(
+        "/address/create",
+        { street: "1 Road", city: "Delhi" },
+        session
+      )
+    ).status,
+    200
+  );
+  const order = {
+    requestId: randomUUID(),
+    totalAmount: 80,
+    shippingDetails: {
+      name: "Buyer",
+      city: "Delhi",
+      email: "buyer@example.com",
+    },
+    items: [{ productId: "p1", quantity: 2 }],
+    paymentMethod: "cod",
+  };
+  const result = await postJson("/create-order", order, session);
+  assert.equal(result.status, 201, await result.clone().text());
+  const { orderId } = await result.json();
+  assert.equal(
+    (await (await postJson("/create-order", order, session)).json()).orderId,
+    orderId
+  );
+  assert.equal(
+    (await postJson("/create-order", { ...order, totalAmount: 1 }, session))
+      .status,
+    409
+  );
+  const getPdf = () =>
+    api.fetch("/generate-invoice?orderId=" + orderId, { headers: auth });
+  const initial = await getPdf();
+  assert.equal(initial.status, 200, await initial.clone().text());
+  const issued = Buffer.from(await initial.arrayBuffer());
+  assert.equal((await PDFDocument.load(issued)).getPageCount(), 1);
+  assert.deepEqual(Buffer.from(await (await getPdf()).arrayBuffer()), issued);
+  assert.equal(
+    (await api.fetch("/admin/invoices", { headers: auth })).status,
+    403
+  );
+  await DB.prepare("UPDATE users SET role='admin' WHERE id=?")
+    .bind(user.id)
+    .run();
+  const history = await (
+    await api.fetch("/admin/invoices", { headers: auth })
+  ).json();
+  assert.equal(history.invoices[0].orderId, orderId);
+  for (const selection of [{}, { all: true, orderIds: [orderId] }]) {
+    assert.equal((await postJson(
+      "/admin/invoices/export",
+      { month: history.month, ...selection },
+      session,
+    )).status, 400);
+  }
+  const zip = await postJson(
+    "/admin/invoices/export",
+    { month: history.month, all: true },
+    session
+  );
+  assert.equal(
+    Buffer.from(await zip.arrayBuffer())
+      .subarray(0, 2)
+      .toString(),
+    "PK"
+  );
+  assert.equal(
+    (await postJson("/orders/" + orderId + "/cancel", {}, session)).status,
+    200
+  );
+  console.log(
+    "Account, COD checkout replay, archived PDF, admin ZIP, and cancellation passed"
+  );
+
+  const other = await (
+    await postJson("/signup", { ...credentials, email: "second@example.com" })
+  ).json();
+  const otherHeaders = { Authorization: "Bearer " + other.token };
+  assert.equal(
+    (
+      await api.fetch("/generate-invoice?orderId=" + orderId, {
+        headers: otherHeaders,
+      })
+    ).status,
+    404
+  );
+  assert.equal(
+    (await api.fetch("/cart/" + user.id, { headers: otherHeaders })).status,
+    403
+  );
+  const reorderId = randomUUID();
+  for (let n = 0; n < 2; n++) {
+    const repeat = await postJson(
+      "/orders/" + orderId + "/reorder",
+      { requestId: reorderId },
+      session
+    );
+    assert.equal(repeat.status, 200);
+    assert.equal((await repeat.json()).items[0].quantity, 2);
+  }
+  const review = await (
+    await postJson(
+      "/products/p1/reviews",
+      { rating: 5, comment: "Good" },
+      other.token
+    )
+  ).json();
+  assert.equal(
+    (await (await api.fetch("/products/p1/reviews")).json()).reviews[0].id,
+    review.review.id
+  );
+  assert.equal(
+    (await postJson("/products/create", { name: "new" }, other.token)).status,
+    403
+  );
+  const created = await postJson(
+    "/products/create",
+    {
+      name: "Besan",
+      category: "laddu",
+      price: 80,
+      imageUrl: "/example.jpg",
+      sweetenerPrices: { honey: 85 },
+    },
+    session
+  );
+  assert.equal(created.status, 201);
+  const newId = (await created.json()).product.id;
+  const custom = {
+    ...order,
+    requestId: randomUUID(),
+    totalAmount: 720,
+    items: [
+      {
+        box: { size: 9, items: [{ productId: newId, quantity: 9 }] },
+        quantity: 1,
+      },
+    ],
+  };
+  assert.equal(
+    (await postJson("/create-order", custom, other.token)).status,
+    201
+  );
+  assert.equal(
+    (
+      await postJson(
+        "/create-order",
+        { ...custom, requestId: randomUUID(), totalAmount: 80 },
+        other.token
+      )
+    ).status,
+    400
+  );
+  const photos = new FormData();
+  const jpegData = jpeg.encode(
+    { width: 2, height: 2, data: Buffer.alloc(16, 255) },
+    82
+  ).data;
+  photos.append(
+    "image",
+    new File([jpegData], "product.jpg", { type: "image/jpeg" })
+  );
+  const multipart = new Response(photos);
+  const uploaded = await api.fetch("/upload-product-image", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": multipart.headers.get("Content-Type") },
+    body: await multipart.arrayBuffer(),
+  });
+  assert.equal(uploaded.status, 200, await uploaded.clone().text());
+  const { imageUrl } = await uploaded.json();
+  assert.deepEqual(
+    Buffer.from(
+      await (await api.fetch(new URL(imageUrl).pathname)).arrayBuffer()
+    ),
+    Buffer.from(jpegData)
+  );
+  const queued = await DB.prepare(
+    "SELECT count(*) n FROM order_mail WHERE order_id=?"
+  )
+    .bind(orderId)
+    .first("n");
+  assert.equal(queued, 4);
+  const verifier = Buffer.from(
+    "fixed synthetic verifier for flow tests"
+  ).toString("base64url");
+  const hash = (v) => createHash("sha256").update(v).digest("base64url");
+  const start = await postJson(
+    "/auth/google/start",
+    { platform: "android", challenge: hash(verifier) },
+    null
+  );
+  const { state, url } = await start.json();
+  assert.ok(url.startsWith("https://accounts.google.com/"));
+  const code = "synthetic-handoff";
+  await DB.prepare(
+    "UPDATE google_flows SET status='ready',identity=?,handoff=? WHERE id=?"
+  )
+    .bind(
+      JSON.stringify({
+        sub: "test-sub",
+        email: "google@example.com",
+        firstName: "Test",
+        lastName: "User",
+      }),
+      hash(code),
+      state
+    )
+    .run();
+  const complete = () =>
+    postJson("/auth/google/complete", { verifier, state, code });
+  assert.equal((await complete()).status, 200);
+  assert.equal((await complete()).status, 400);
+  const resetCode = "synthetic-reset";
+  await DB.prepare("INSERT INTO password_resets VALUES (?,?,unixepoch())")
+    .bind(other.user.id, createHash("sha256").update(resetCode).digest("hex"))
+    .run();
+  const reset = () =>
+    postJson("/reset-password", {
+      token: other.user.id + "." + resetCode,
+      password: "updated-password",
+    });
+  assert.equal((await reset()).status, 200);
+  assert.equal((await reset()).status, 400);
+  assert.equal(
+    (await api.fetch("/profile", { headers: otherHeaders })).status,
+    401
+  );
+  console.log(
+    "Reorder replay, ownership, catalog mutations, R2 photo, custom box, outbox, reset and one-time Google handoff passed"
+  );
+  const diag = harness.getWorker("laddu-zabardast-runtime-check");
+  const post = (path, body) =>
+    diag.fetch(path, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body,
+    });
+  assert.equal((await diag.fetch("/password/create")).status, 404);
+  assert.equal((await (await post("/password/verify")).json()).verified, true);
+  assert.equal((await (await post("/password/create")).json()).cost, 10);
+  const invoice = new Uint8Array(await (await post("/invoice")).arrayBuffer());
+  assert.equal((await PDFDocument.load(invoice)).getPageCount(), 1);
+  const archive = await (await post("/export", invoice)).json();
+  assert.ok(archive.archiveBytes > invoice.length * 30);
+  const side = 1800;
+  const sample = jpeg.encode(
+    { width: side, height: side, data: Buffer.alloc(side * side * 4, 255) },
+    82
+  );
+  assert.ok((await (await post("/photo", sample.data)).json()).jpegBytes > 0);
+  console.log(
+    "Password create/verify, sample PDF, 30-invoice export, and JPEG resize passed"
+  );
+} finally {
+  await harness.close();
+}

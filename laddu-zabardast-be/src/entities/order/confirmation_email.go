@@ -28,12 +28,12 @@ type confirmationEmail struct {
 }
 
 func StartConfirmationEmails(ctx context.Context) error {
-	settings, err := email.LoadSMTP()
+	settings, err := email.LoadSender()
 	if err != nil {
 		return err
 	}
 	if settings == nil {
-		log.Print("Order confirmation email is disabled. Set ORDER_SMTP_HOST or configure the local SMTP settings file to enable delivery.")
+		log.Print("Order confirmation email is disabled. Configure SMTP or Resend to enable delivery.")
 		return nil
 	}
 	if !email.IsMailbox(orderAdminEmail()) {
@@ -66,7 +66,7 @@ func newOrderEmails(customer, event string, now time.Time) []confirmationEmail {
 	return notices
 }
 
-func runConfirmationEmails(ctx context.Context, settings *email.SMTP) {
+func runConfirmationEmails(ctx context.Context, settings email.Sender) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
@@ -85,7 +85,7 @@ func runConfirmationEmails(ctx context.Context, settings *email.SMTP) {
 	}
 }
 
-func sendNextConfirmation(ctx context.Context, settings *email.SMTP) (bool, error) {
+func sendNextConfirmation(ctx context.Context, settings email.Sender) (bool, error) {
 	col := getCollection()
 	lease := uuid.NewString()
 	claimCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -112,9 +112,9 @@ func sendNextConfirmation(ctx context.Context, settings *email.SMTP) (bool, erro
 			continue
 		}
 		subject, body := confirmationMessage(ord, notice)
-		messageID := fmt.Sprintf("%s.%s@%s", ord.ID, notice.Kind, settings.SenderDomain)
+		messageID := fmt.Sprintf("%s.%s@%s", ord.ID, notice.Kind, settings.Domain())
 		if notice.Event != "" {
-			messageID = fmt.Sprintf("%s.%s.%s@%s", ord.ID, notice.Kind, notice.Event, settings.SenderDomain)
+			messageID = fmt.Sprintf("%s.%s.%s@%s", ord.ID, notice.Kind, notice.Event, settings.Domain())
 		}
 		sendErr := sendOrderEmail(ctx, settings, ord, notice, messageID, subject, body)
 
@@ -140,7 +140,7 @@ func sendNextConfirmation(ctx context.Context, settings *email.SMTP) (bool, erro
 	return false, fmt.Errorf("order %s confirmation lease was missing", ord.ID)
 }
 
-func sendOrderEmail(ctx context.Context, sender *email.SMTP, ord Order, notice confirmationEmail, messageID, subject, body string) error {
+func sendOrderEmail(ctx context.Context, sender email.Sender, ord Order, notice confirmationEmail, messageID, subject, body string) error {
 	if notice.Kind != "customer" || notice.Event != "" {
 		return sender.Send(ctx, notice.To, messageID, subject, body)
 	}

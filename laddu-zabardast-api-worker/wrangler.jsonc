@@ -1,0 +1,40 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "laddu-zabardast-api",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"triggers": {
+		"crons": [
+			"* * * * *"
+		]
+	},
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "laddu-zabardast",
+			"database_id": "bd8fff05-622d-426b-8178-a52c45ab43dd",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "IMAGES",
+			"bucket_name": "laddu-zabardast-images"
+		},
+		{
+			"binding": "INVOICES",
+			"bucket_name": "laddu-zabardast-invoices"
+		}
+	],
+	"vars": {
+		"CORS_ORIGINS": "https://ladduzabardast.com.de,https://www.ladduzabardast.com.de,https://localhost,capacitor://localhost",
+		"GOOGLE_WEB_ORIGIN": "https://ladduzabardast.com.de",
+		"GOOGLE_CALLBACK_URL": "https://api.ladduzabardast.com.de/auth/google/callback",
+		"PASSWORD_RESET_WEB_ORIGIN": "https://ladduzabardast.com.de",
+		"STORE_CONTACT_EMAIL": "spratham388@gmail.com",
+		"STORE_CONTACT_PHONES": "+918826225551,+919910345551"
+	}
+}

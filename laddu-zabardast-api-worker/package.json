@@ -1,0 +1,34 @@
+{
+  "name": "laddu-zabardast-api-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "typecheck": "tsc --noEmit",
+    "build": "wrangler deploy --dry-run",
+    "bench:password": "node scripts/password-benchmark.mjs",
+    "test": "node scripts/check-local.mjs && python3 scripts/check-import.py",
+    "build:pdf": "mkdir -p generated && cd ../laddu-zabardast-be && GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared -ldflags=\"-s -w\" -o ../laddu-zabardast-api-worker/generated/invoice.wasm ./cmd/invoice-wasm",
+    "prebuild": "npm run build:pdf",
+    "pretest": "npm run build:pdf",
+    "predev": "npm run build:pdf",
+    "deploy": "npm run build:pdf && wrangler deploy",
+    "bench:build": "npm run build:pdf && wrangler deploy --dry-run -c wrangler.diagnostics.jsonc"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261128.1",
+    "bcryptjs": "^3.0.3",
+    "fflate": "^0.8.3",
+    "jpeg-js": "^0.4.4",
+    "pdf-lib": "^1.17.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.169.0"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
+    "image-size": "^2.2.0",
+    "jose": "^6.2.18"
+  }
+}

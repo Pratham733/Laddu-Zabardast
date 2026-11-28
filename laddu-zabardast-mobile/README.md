@@ -64,7 +64,7 @@ The simulator defaults to `http://localhost:8080`. For a physical iPhone, set `M
 MOBILE_BACKEND_URL=https://api.example.com npm run mobile:android -- --release
 ```
 
-This produces an **unsigned** Android App Bundle in `output/`. A public HTTPS API, live SMTP settings, an upload signing key, and a Google Play developer account are needed for distribution. Account creation, store submission, and signing-key setup require the owner's approval.
+This produces an **unsigned** Android App Bundle in `output/`. A public HTTPS API, live email delivery settings, an upload signing key, and a Google Play developer account are needed for distribution. Account creation, store submission, and signing-key setup require the owner's approval.
 
 The app ID is `com.ladduzabardast.app`. Version 1 uses `versionCode 1` and `versionName 1.0` in `android/app/build.gradle`. Increase the version code for each store update.
 
@@ -84,7 +84,7 @@ Complete this after local testing. Keep the Android and iOS release builds on th
 
 ### Both platforms
 
-- [ ] Deploy the storefront and Go API over public HTTPS. Configure production MongoDB, secrets, admin access, Google OAuth callbacks, password reset links, and SMTP.
+- [ ] Deploy the storefront and Go API over public HTTPS. Configure production MongoDB, secrets, admin access, Google OAuth callbacks, password reset links, and email delivery.
 - [ ] Test the release builds on physical Android and iPhone devices. Cover signup and login, password reset, COD checkout, customer and admin cancellation, order emails, photo uploads, and invoice PDF and ZIP downloads.
 - [ ] Add account deletion in the app and a public account-deletion page for Google Play. Prepare the public privacy policy, support details, screenshots, and a reviewer test account. [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) · [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 

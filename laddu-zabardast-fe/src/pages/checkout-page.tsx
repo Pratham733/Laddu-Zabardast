@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { v4 as uuid } from "uuid";
+import React, { useEffect, useRef, useState } from "react";
 import { CheckoutJourney } from "@/components/checkout-journey";
 import { ErrorState } from "@/components/store-feedback";
 import { Container, Column, Row, Box } from "@/components/ui/layout";
@@ -85,6 +86,7 @@ const upiQrUrl = import.meta.env.VITE_UPI_QR_URL?.trim();
 
 export default function CheckoutPage() {
   const { cart, clearCart, updateSweetener, isInitialised, loadError, retryLoad, syncCart } = useCart();
+  const attempt = useRef<{signature: string; id: string} | null>(null);
   const params = useSearchParams();
   const buyNow = params.get("buyNow")?.trim() || "";
   const initialSweetener = params.get("sweetener");
@@ -269,7 +271,11 @@ export default function CheckoutPage() {
         });
         if (changed) throw new Error("Your cart changed. Review the updated prices before placing the order.");
       }
-      const result = await createOrder(orderData);
+      const signature = JSON.stringify([user?.id, orderData]);
+      if (attempt.current?.signature !== signature) {
+        attempt.current = {signature, id: uuid()};
+      }
+      const result = await createOrder({...orderData, requestId: attempt.current.id});
       const { orderId } = result;
 
       if (!buyNow) clearCart();

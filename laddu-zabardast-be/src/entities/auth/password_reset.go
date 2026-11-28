@@ -35,7 +35,7 @@ type resetPasswordRequest struct {
 }
 
 func passwordResetRequests() func(http.ResponseWriter, *http.Request, passwordResetRequest) (utils.SuccessResponsePacket, error) {
-	smtp, smtpErr := email.LoadSMTP()
+	sender, senderErr := email.LoadSender()
 	origin := strings.TrimSpace(os.Getenv("PASSWORD_RESET_WEB_ORIGIN"))
 	if origin == "" {
 		origin = strings.TrimSpace(os.Getenv("GOOGLE_WEB_ORIGIN"))
@@ -44,12 +44,12 @@ func passwordResetRequests() func(http.ResponseWriter, *http.Request, passwordRe
 		origin = "http://localhost:7000"
 	}
 	web, urlErr := googleHTTPURL(origin)
-	enabled := smtpErr == nil && smtp != nil && urlErr == nil && web.Path == "" && (!config.AppConfig.Production || web.Scheme == "https")
+	enabled := senderErr == nil && sender != nil && urlErr == nil && web.Path == "" && (!config.AppConfig.Production || web.Scheme == "https")
 	requests := make(chan string, 32)
 	if enabled {
 		go func() {
 			for address := range requests {
-				if err := sendPasswordReset(smtp, origin, address); err != nil {
+				if err := sendPasswordReset(sender, origin, address); err != nil {
 					log.Printf("Could not send password reset email: %T", err)
 				}
 			}
@@ -73,7 +73,7 @@ func passwordResetRequests() func(http.ResponseWriter, *http.Request, passwordRe
 	}
 }
 
-func sendPasswordReset(smtp *email.SMTP, origin, address string) error {
+func sendPasswordReset(sender email.Sender, origin, address string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
@@ -104,8 +104,8 @@ func sendPasswordReset(smtp *email.SMTP, origin, address string) error {
 
 	link := origin + "/reset-password#" + account.ID + "." + secret
 	body := fmt.Sprintf("Use this link to reset your Laddu Zabardast password:\n\n%s\n\nThis link expires in 30 minutes and can only be used once. If you did not request a reset, ignore this email.", link)
-	messageID := "password-reset." + uuid.NewString() + "@" + smtp.SenderDomain
-	return smtp.Send(ctx, account.Email, messageID, "Reset your Laddu Zabardast password", body)
+	messageID := "password-reset." + uuid.NewString() + "@" + sender.Domain()
+	return sender.Send(ctx, account.Email, messageID, "Reset your Laddu Zabardast password", body)
 }
 
 func resetPassword(_ http.ResponseWriter, r *http.Request, req resetPasswordRequest) (utils.SuccessResponsePacket, error) {

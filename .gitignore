@@ -10,6 +10,12 @@ backend/*.exe
 backend/*.test
 backend/.env
 # Private backend config, local services, and signing assets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+prod.json
 laddu-zabardast-be/env/*
 !laddu-zabardast-be/env/*.example
 laddu-zabardast-be/public/uploads/

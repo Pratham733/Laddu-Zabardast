@@ -1,0 +1,34 @@
+// Package invoicepdf draws the same immutable invoice for the Go server and Cloudflare.
+package invoicepdf
+
+import "time"
+
+var invoiceZone = time.FixedZone("IST", 19800)
+
+type Metadata struct {
+	Number   string
+	IssuedAt time.Time
+}
+type Shipping struct{ Name, Email, Phone, Address, Street, City, State, PostalCode, Zip, Country string }
+type Seller struct {
+	Name, Address, BankDetails, Email string
+	Phones                            []string
+}
+type Component struct {
+	Name     string
+	Quantity int
+}
+type Box struct{ Items []Component }
+type Item struct {
+	Name, SweetenerLabel string
+	Quantity             int
+	Price                float64
+	Box                  *Box
+}
+type Document struct {
+	ID, CreatedAt, Date, PaymentMethod, PaymentStatus string
+	ShippingDetails                                   Shipping
+	Items                                             []Item
+	TotalAmount                                       float64
+	Seller                                            Seller
+}

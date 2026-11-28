@@ -1,3 +1,4 @@
+import { prepareProductPhoto } from "@/lib/product-photo";
 import { apiClient } from './apiClient';
 import type { Product } from '@/models';
 import type { ProductsResponse } from '@/packets/product';
@@ -51,6 +52,6 @@ export async function deleteProduct(id: string): Promise<ProductsResponse> {
 
 export async function uploadProductImage(file: File): Promise<{ imageUrl: string }> {
   const form = new FormData();
-  form.append('image', file);
+  form.append('image', await prepareProductPhoto(file));
   return apiClient('/upload-product-image', { method: 'POST', body: form });
 }

@@ -70,8 +70,7 @@ export default function InvoiceHistoryPanel() {
       if (orderId) {
         await saveInvoice(await generateInvoice(orderId), orderId);
       } else {
-        const selection = allSelected ? { all: true as const } : { orderIds: [...selected] };
-        await saveInvoiceArchive(await exportInvoices(month, selection), month);
+        await saveInvoiceArchive(await exportInvoices(month, [...selected]), month);
       }
     } catch (reason) {
       setDownloadError(errorMessage(reason, "Could not download the invoices."));

@@ -40,7 +40,7 @@ export function cancelOrder(orderId: string): Promise<OrderUpdateResponse> {
   return apiClient(`/orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST" });
 }
 
-export async function createOrder(orderData: { shippingDetails: Omit<FormSchema, "instructions">; instructions?: string; items: CartLineInput[]; totalAmount: number; paymentMethod: "cod" | "upi" }): Promise<OrderCreateResponse> {
+export async function createOrder(orderData: { requestId?: string; shippingDetails: Omit<FormSchema, "instructions">; instructions?: string; items: CartLineInput[]; totalAmount: number; paymentMethod: "cod" | "upi" }): Promise<OrderCreateResponse> {
   if (!orderData) {
     throw new Error('Order data is required');
   }

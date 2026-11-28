@@ -366,7 +366,7 @@ All backend API routes are served at `http://localhost:8080`.
 
 ### Production backend configuration
 
-Keep the production settings together in the private local file `laddu-zabardast-be/env/prod.json`. Git ignores this file. Keep it out of any deployment archive and enter the values in the hosting provider's environment or secret manager. The hosted backend loads settings from that environment.
+Keep the Go backend's production settings in the private `laddu-zabardast-be/env/backend.prod.env` file. Git ignores this file. Enter the values in the hosting provider's environment or secret manager and keep the file out of deployment archives. The hosted backend reads the environment provided by the host.
 
 Set these values in the host's environment or secret manager:
 
@@ -381,15 +381,17 @@ Set these values in the host's environment or secret manager:
 | `IMAGE_STORAGE` | Set to `r2` on Render. Defaults to `local` for the debugger. |
 | `UPLOAD_DIR` | Optional local upload directory. When using local storage on a host, point this to a persistent volume. |
 
-Keep the storefront and API on the same site for browser login cookies. Production accounts receive admin access through their stored MongoDB role. Set `ORDER_EMAIL_ADMIN` to the fulfillment inbox if SMTP is enabled. Use the Google and SMTP settings below for live delivery and sign-in. Rotate any MongoDB credentials and signing keys previously committed to Git before exposing the API.
+Keep the storefront and API on the same site for browser login cookies. Production accounts receive admin access through their stored MongoDB role. Set `ORDER_EMAIL_ADMIN` to the fulfillment inbox when email is enabled. Use the Google and email provider settings below for live delivery and sign-in. Rotate any MongoDB credentials and signing keys previously committed to Git before exposing the API.
 
 ### Deploy the backend to Render
 
-Use one [paid Render Go web service](https://render.com/docs/deploy-go-nethttp), MongoDB Atlas, and a Cloudflare R2 Standard bucket. Render's Free web services block outbound SMTP on port 587. The paid service lets the API run the mail queue alongside HTTP requests. [Render Free instance limits](https://render.com/docs/free#other-limitations)
+Use one [Render Go web service](https://render.com/docs/deploy-go-nethttp), MongoDB Atlas, and a Cloudflare R2 Standard bucket. Use a paid web service for an always-on API and order email worker. Resend also works over HTTPS on Render Free for testing. Free instances sleep when idle and block Gmail SMTP on port 587. [Render Free instance limits](https://render.com/docs/free#other-limitations)
+
+- [ ] Before production traffic, revoke or rotate the Atlas credential exposed in Git history. Replace the reused JWT signing keys in `backend.local.env` and `backend.dev.env`. Use a fresh scoped Atlas user and a separate JWT signing key in Render's environment.
 
 1. Create the production Atlas database and a database user with `readWrite` on that database. Create a new database password and generate the signing key with `openssl rand -hex 32`. In Render, copy the service's CIDRs from **Connect → Outbound** and add them to the [Atlas IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/). Render publishes the [steps for finding the CIDRs](https://render.com/docs/outbound-ip-addresses). Revoke any database credentials that were previously committed to Git. Import only the production data you need.
 2. Create an R2 Standard bucket, for example `laddu-zabardast-images`. Create an [R2 S3 API token](https://developers.cloudflare.com/r2/get-started/s3/) with **Object Read & Write** scoped to that bucket. Add `images.example.com` as the bucket's [custom domain](https://developers.cloudflare.com/r2/buckets/public-buckets/). Use the domain for public catalog images only.
-3. In Render select **New → Web Service** and connect the Git repository. Fill in the service settings below. Enter the production variables from the preceding table and the R2, SMTP, and Google settings you plan to enable in Render's **Environment** tab. Keep `HTTP_ADDR` unset so that the app uses Render's `PORT`.
+3. In Render select **New → Web Service** and connect the Git repository. Fill in the service settings below. Enter the production variables from the preceding table and the R2, email, and Google settings you plan to enable in Render's **Environment** tab. Keep `HTTP_ADDR` unset so that the app uses Render's `PORT`.
 4. Deploy and check `https://<service>.onrender.com/health` for `200 OK`. Add `api.example.com` under [Custom Domains](https://render.com/docs/custom-domains) and create the DNS record Render provides. Check `/health` again on the new hostname before changing any storefront or mobile configuration.
 5. Set `VITE_BACKEND_URL=https://api.example.com` at frontend build time. Set `CORS_ORIGINS` and `PASSWORD_RESET_WEB_ORIGIN` to the HTTPS storefront origin, such as `https://shop.example.com`. When enabling Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from your Google web OAuth client, `GOOGLE_WEB_ORIGIN` to the storefront origin, and `GOOGLE_CALLBACK_URL` to `https://api.example.com/auth/google/callback`. Register that same callback with Google. Configure all four Google variables together. For mobile builds set `MOBILE_BACKEND_URL=https://api.example.com`. The local debug configuration continues to use the local API and MongoDB.
 
@@ -400,6 +402,8 @@ Use one [paid Render Go web service](https://render.com/docs/deploy-go-nethttp),
 | Build Command | `GOWORK=off go build -mod=mod -o server ./src/server` |
 | Start Command | `./server` |
 | Health Check Path | `/health` |
+
+Link the GitHub `main` branch and select **On Commit** under **Settings → Auto-Deploy**. Push or merge backend updates to `main` to redeploy the same service. To trigger a deploy yourself, choose **Manual Deploy → Deploy latest commit**. Keep the HTTPS API hostname stable so compatible backend updates reach installed Android and iOS apps without a store release. [Render deploy controls](https://render.com/docs/deploys)
 
 | Render image variable | Value |
 |---|---|
@@ -412,7 +416,18 @@ Use one [paid Render Go web service](https://render.com/docs/deploy-go-nethttp),
 
 The admin uploader accepts JPEG, PNG, and WebP up to 10 MB and 24 megapixels. It stores one optimized image capped at 1,600 pixels on its longest side. Local mode saves to disk and R2 mode saves to `products/` in the bucket. MongoDB stores the image URL. If imported products have `/uploads/` URLs, transfer those files to R2 and update their URLs before cutover. For imported orders, check any saved item image URLs as well. Keep the source files until the migrated URLs work.
 
-For Gmail use `ORDER_SMTP_HOST=smtp.gmail.com`, `ORDER_SMTP_PORT=587`, and `ORDER_SMTP_SECURITY=starttls`. Set `ORDER_SMTP_USER` and `ORDER_EMAIL_FROM` to `ladduzab@gmail.com`, `ORDER_SMTP_PASSWORD` to the Gmail app password, and `ORDER_EMAIL_ADMIN` to `spratham388@gmail.com` or the intended fulfillment inbox. Grant the production admin account its stored role using the database command under **Local administrator** below, after the account signs up.
+For Resend, verify your sending domain with the DNS records from the Resend dashboard. Create a sending-only API key scoped to that domain. Set these values on the backend, then redeploy and test order, invoice, and password-reset delivery with inboxes you control. The order worker retries failed notices with a stable idempotency key. [Resend domain setup](https://resend.com/docs/dashboard/domains/introduction)
+
+```dotenv
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=<sending-only key>
+ORDER_EMAIL_FROM=orders@mail.ladduzabardast.com.de
+ORDER_EMAIL_ADMIN=spratham388@gmail.com
+ORDER_EMAIL_REPLY_TO=ladduzab@gmail.com
+PASSWORD_RESET_WEB_ORIGIN=https://ladduzabardast.com.de
+```
+
+The reply-to address is optional. For Gmail SMTP, leave `EMAIL_PROVIDER` unset or set it to `smtp`. For Gmail use `ORDER_SMTP_HOST=smtp.gmail.com`, `ORDER_SMTP_PORT=587`, and `ORDER_SMTP_SECURITY=starttls`. Set `ORDER_SMTP_USER` and `ORDER_EMAIL_FROM` to `ladduzab@gmail.com`, `ORDER_SMTP_PASSWORD` to the Gmail app password, and `ORDER_EMAIL_ADMIN` to `spratham388@gmail.com` or the intended fulfillment inbox. Grant the production admin account its stored role using the database command under **Local administrator** below, after the account signs up.
 
 Before launch, test password and Google sign-in, password reset, a COD order and invoice, confirmation emails to the customer and admin, cancellation, admin invoice export, and an uploaded product image after a redeploy. Use test recipients and verify actual inbox delivery. Set up a database backup that covers the invoice sequence and `issuedInvoices` before taking live orders.
 
@@ -426,17 +441,17 @@ Before launch, test password and Google sign-in, password reset, a COD order and
 
 For the local debugger, set `ORDER_SMTP_HOST`, `ORDER_SMTP_PORT`, `ORDER_SMTP_SECURITY`, `ORDER_SMTP_USER`, `ORDER_SMTP_PASSWORD`, and `ORDER_EMAIL_FROM` in `env/backend.local.env`, then restart. Set the same variables in the hosting provider’s secret manager for deployments. Port defaults to 587 for STARTTLS or 465 for implicit TLS. Use `plain` only for a loopback test relay. Local admin notifications default to `LOCAL_ADMIN_EMAIL`. Set `ORDER_EMAIL_ADMIN` to override this or supply the production fulfillment inbox.
 
-The local checkout queues separate messages for the checkout email and admin even before SMTP is configured. After enabling SMTP and restarting, the queue retries pending messages. Orders created by older builds with mail disabled have no notification jobs.
+The local checkout queues separate messages for the checkout email and admin even before email delivery is configured. After enabling a provider and restarting, the queue retries pending messages. Orders created by older builds with mail disabled have no notification jobs.
 
 ### Password reset email
 
-Open **Login → Forgot password?** and enter the email used for a password account. The email uses the same backend SMTP settings documented above. Reset links are valid for 30 minutes, and each link can be used once. If a customer uses Google exclusively, they can continue to sign in with Google.
+Open **Login → Forgot password?** and enter the email used for a password account. The email uses the same backend email provider as order confirmations. Reset links are valid for 30 minutes, and each link can be used once. If a customer uses Google exclusively, they can continue to sign in with Google.
 
 For deployments, set `PASSWORD_RESET_WEB_ORIGIN` to the public HTTPS storefront origin (for example, `https://shop.example.com`). The backend uses `GOOGLE_WEB_ORIGIN` if the reset origin is unset, or `http://localhost:7000` for the local debugger. When testing from Android, the link opens in the phone's browser and needs a storefront URL the phone can reach.
 
 ### Order cancellation and contact
 
-New orders start as **Pending**. Customers and admins can cancel from **Orders** while the order is pending. When an order is cancelled or marked **Delivered**, the backend queues a status email for the customer and admin. Cancellation leaves the payment record intact. To send these emails, use the SMTP settings above.
+New orders start as **Pending**. Customers and admins can cancel from **Orders** while the order is pending. When an order is cancelled or marked **Delivered**, the backend queues a status email for the customer and admin. Cancellation leaves the payment record intact. These messages use the configured email provider.
 
 The storefront footer shows the support contact. Set `STORE_CONTACT_EMAIL` and `STORE_CONTACT_PHONES` in the backend environment to override it. Use a comma-separated list of phone numbers, ideally including country codes, for example `+918826225551,+919910345551`.
 
