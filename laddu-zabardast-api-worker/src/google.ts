@@ -133,14 +133,19 @@ export async function googleRoute(request: Request, env: Env, path: string) {
       .first<Flow>();
     if (!flow)
       throw new RequestError("Google sign-in expired or was already used");
-    if (params.has("error") || !params.get("code"))
+    if (params.has("error") || !params.get("code")) {
+      const cancelled = params.get("error") === "access_denied";
+      if (!cancelled) console.warn("Google sign-in failed", { stage: "callback" });
       return returnToApp(env, flow, {
-        error: params.get("error") === "access_denied" ? "cancelled" : "failed",
+        error: cancelled ? "cancelled" : "failed",
       });
+    }
+    let stage = "token_exchange";
+    let providerError: string | undefined;
     try {
       const exchange = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
-        redirect: "error",
+        redirect: "manual",
         body: new URLSearchParams({
           grant_type: "authorization_code",
           code: params.get("code")!,
@@ -150,7 +155,16 @@ export async function googleRoute(request: Request, env: Env, path: string) {
           redirect_uri: env.GOOGLE_CALLBACK_URL!,
         }),
       });
-      if (!exchange.ok) throw new Error("token exchange failed");
+      if (!exchange.ok) {
+        const failure = await exchange.json<{ error?: string }>().catch(() => null);
+        const error = failure?.error;
+        providerError = error && [
+          "invalid_client", "invalid_grant", "invalid_request",
+          "unauthorized_client", "redirect_uri_mismatch",
+        ].includes(error) ? error : `http_${exchange.status}`;
+        throw new Error("token exchange failed");
+      }
+      stage = "identity_token";
       const { id_token } = await exchange.json<{ id_token: string }>();
       const { payload: claims } = await jwtVerify(id_token, keys, {
         algorithms: ["RS256"],
@@ -165,6 +179,7 @@ export async function googleRoute(request: Request, env: Env, path: string) {
           "email_verified",
         ],
       });
+      stage = "identity_claims";
       if (
         claims.nonce !== flow.nonce ||
         claims.email_verified !== true ||
@@ -180,13 +195,22 @@ export async function googleRoute(request: Request, env: Env, path: string) {
         lastName: str(claims.family_name),
       };
       const code = random();
+      stage = "handoff";
       await env.DB.prepare(
         "UPDATE google_flows SET identity=?, handoff=?,status='ready',expires=unixepoch()+180 WHERE id=?"
       )
         .bind(JSON.stringify(identity), await challenge(code), flow.id)
         .run();
       return returnToApp(env, flow, { code });
-    } catch {
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? error.code : null;
+      const verificationError =
+        stage === "identity_token" && typeof code === "string" &&
+        /^ERR_(?:JWT|JWS|JWKS|JOSE)_[A-Z_]+$/.test(code) ? code : undefined;
+      console.warn("Google sign-in failed", {
+        stage,
+        reason: providerError ?? verificationError,
+      });
       return returnToApp(env, flow, { error: "failed" });
     }
   }

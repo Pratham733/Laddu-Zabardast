@@ -3,6 +3,16 @@
 	"name": "laddu-zabardast-api",
 	"workers_dev": false,
 	"preview_urls": false,
+	"keep_vars": true,
+	"observability": {
+		"logs": {
+			"enabled": true,
+			"invocation_logs": true
+		},
+		"issues": {
+			"enabled": true
+		}
+	},
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
