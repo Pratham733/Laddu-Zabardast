@@ -18,6 +18,7 @@ import OrderConfirmationPage from './pages/order-confirmation-page';
 import ProductPage from './pages/product-page';
 import SearchPage from './pages/search-page';
 import PrivacyPolicyPage from './pages/privacy-policy-page';
+import AccountDeletionPage from './pages/account-deletion-page';
 import TermsOfServicePage from './pages/terms-of-service-page';
 import WishlistPage from './pages/wishlist-page';
 import { safeReturnTo } from '@/lib/navigation';
@@ -95,7 +96,8 @@ export default function App() {
           <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />
           <Route path="/product/:productId" element={<RequireAuth><ProductPageWrapper /></RequireAuth>} />
           <Route path="/search" element={<RequireAuth><SearchPage /></RequireAuth>} />
-          <Route path="/privacy-policy" element={<RequireAuth><PrivacyPolicyPage /></RequireAuth>} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/delete-account" element={<AccountDeletionPage />} />
           <Route path="/terms-of-service" element={<RequireAuth><TermsOfServicePage /></RequireAuth>} />
           <Route path="/wishlist" element={<RequireAuth><WishlistPage /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />

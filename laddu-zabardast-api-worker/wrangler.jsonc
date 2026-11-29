@@ -46,6 +46,7 @@
 		"GOOGLE_WEB_ORIGIN": "https://ladduzabardast.com.de",
 		"GOOGLE_CALLBACK_URL": "https://api.ladduzabardast.com.de/auth/google/callback",
 		"PASSWORD_RESET_WEB_ORIGIN": "https://ladduzabardast.com.de",
+		"ORDER_EMAIL_FROM": "orders@mail.ladduzabardast.com.de",
 		"STORE_CONTACT_EMAIL": "spratham388@gmail.com",
 		"STORE_CONTACT_PHONES": "+918826225551,+919910345551"
 	}

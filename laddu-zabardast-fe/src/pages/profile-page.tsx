@@ -1,5 +1,5 @@
 import { GoogleSignIn } from "@/components/google-sign-in";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { type ChangeEvent } from "react";
 import { Container, Column, Row, Box } from "@/components/ui/layout";
 import { useAuth, toast } from "@/hooks";
@@ -364,6 +364,13 @@ export default function ProfilePage() {
             {user.passwordLogin === false && <p className="mt-2 text-sm text-muted-foreground">This account signs in with Google.</p>}
           </div>
           {user.passwordLogin !== false && <PasswordManager />}
+          <section className="mx-auto mt-4 max-w-md rounded-xl border bg-card p-4">
+            <h2 className="font-semibold">Account deletion</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Request deletion of your Laddu Zabardast account and its associated data.</p>
+            <Link to="/delete-account" className="mt-2 inline-flex min-h-11 items-center font-medium text-destructive underline underline-offset-4">
+              Request account deletion
+            </Link>
+          </section>
         </TabsContent>
       </Tabs>
     </Container>

@@ -13,7 +13,7 @@ import {
   ThemeProvider as MuiThemeProvider,
 } from "@mui/material/styles";
 import { useTheme } from "next-themes";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { THEMES } from "@/utils/constants";
 
 interface ClientLayoutProps {
@@ -136,6 +136,10 @@ export function ClientLayout({ children }: ClientLayoutProps) {
                       <p className="font-semibold text-foreground">Contact Laddu Zabardast</p>
                       <StoreContactLinks />
                     </div>}
+                    <nav aria-label="Privacy and account links" className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
+                      <Link to="/privacy-policy" className="underline underline-offset-4">Privacy policy</Link>
+                      <Link to="/delete-account" className="underline underline-offset-4">Account deletion</Link>
+                    </nav>
                     <p>© {new Date().getFullYear()} Laddu Zabardast. All rights reserved.</p>
                   </footer>
                 </div>

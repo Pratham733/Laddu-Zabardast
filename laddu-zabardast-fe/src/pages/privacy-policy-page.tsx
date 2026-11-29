@@ -1,44 +1,49 @@
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="container mx-auto px-4 py-8 md:px-6 md:py-12">
+    <div className="container mx-auto px-4 py-8 md:px-6 md:py-12">
       <Card className="max-w-3xl mx-auto">
         <CardHeader>
-          <CardTitle className="text-3xl font-bold text-gradient">Privacy Policy</CardTitle>
+          <h1 className="text-3xl font-bold text-gradient">Laddu Zabardast Privacy Policy</h1>
         </CardHeader>
         <CardContent className="prose dark:prose-invert max-w-none space-y-4">
           <p>
-            <strong>Last Updated: {new Date().toLocaleDateString()}</strong>
+            <strong>Last updated <time dateTime="2026-11-29">29 November 2026</time></strong>
           </p>
           <p>
-            Welcome to LADDU ZABARDAST! We are committed to protecting your privacy.
-            This Privacy Policy explains how we collect, use, disclose, and safeguard your
-            information when you visit our website. Please read this privacy policy carefully.
-            If you do not agree with the terms of this privacy policy, please do not access the site.
+            This policy explains how Laddu Zabardast handles personal information in its mobile app and online storefront.
           </p>
 
           <h2 className="text-2xl font-semibold">Information We Collect</h2>
           <p>
-            We may collect personal information such as your name, email address, shipping address,
-            and payment information when you make a purchase or register for an account. We may also
-            collect non-personal information, such as browser type, operating system, and website usage data.
+            When you register or place an order, we collect information such as your name, email address,
+            phone number, delivery address, order details, and selected payment method. If you sign in with Google,
+            we receive your Google account identifier and basic profile details to sign you in.
+            We also collect the reviews you submit. Our service logs may include technical information such as
+            your IP address and browser or device details.
           </p>
 
           <h2 className="text-2xl font-semibold">How We Use Your Information</h2>
           <p>
             We use the information we collect to process your orders, manage your account, improve our website
-            and services, communicate with you, and comply with legal obligations.
+            and app, communicate with you, and comply with legal obligations.
           </p>
 
           <h2 className="text-2xl font-semibold">Sharing Your Information</h2>
           <p>
-            We do not sell or rent your personal information to third parties. We may share your information
-            with trusted third-party service providers who assist us in operating our website, conducting our
-            business, or servicing you, so long as those parties agree to keep this information confidential.
-            We may also release your information when we believe release is appropriate to comply with the law,
-            enforce our site policies, or protect ours or others' rights, property, or safety.
+            Our service providers help us host the service, sign you in with Google when you choose that option,
+            deliver orders, and send transactional emails. We may also disclose information when needed to
+            comply with the law or protect people, property, or safety.
+          </p>
+
+          <h2 className="text-2xl font-semibold">Data Retention and Account Deletion</h2>
+          <p>
+            We keep account information while your account is active. You can
+            {" "}<Link to="/delete-account" className="underline underline-offset-4">request account and data deletion</Link>
+            {" "}through store support. We may retain order and invoice records for as long as necessary
+            for accounting, legal obligations, or resolving disputes.
           </p>
 
           <h2 className="text-2xl font-semibold">Security</h2>
@@ -58,9 +63,8 @@ export default function PrivacyPolicyPage() {
           <p>
             For questions, see <a href="#store-contact" className="underline">our contact details</a>.
           </p>
-          {/* Add more detailed sections as required by law and your business practices */}
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

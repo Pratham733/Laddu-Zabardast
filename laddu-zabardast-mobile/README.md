@@ -86,7 +86,8 @@ Complete this after local testing. Keep the Android and iOS release builds on th
 
 - [ ] Deploy the storefront and Go API over public HTTPS. Configure production MongoDB, secrets, admin access, Google OAuth callbacks, password reset links, and email delivery.
 - [ ] Test the release builds on physical Android and iPhone devices. Cover signup and login, password reset, COD checkout, customer and admin cancellation, order emails, photo uploads, and invoice PDF and ZIP downloads.
-- [ ] Add account deletion in the app and a public account-deletion page for Google Play. Prepare the public privacy policy, support details, screenshots, and a reviewer test account. [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) · [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+- [ ] Deploy and verify the public `/privacy-policy` and `/delete-account` pages, and check **Profile → Security → Request account deletion** in the Android build. Prepare store screenshots and a reviewer test account. [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)
+- [ ] Assign someone to monitor the store support inbox for deletion requests. Verify ownership before processing each request, remove the account and associated data, and confirm completion to the user. Review orders, invoices, archived PDFs, mail records, and service providers for copies of user data. Retain only records needed for accounting, legal obligations, or dispute resolution as described in the privacy policy.
 
 ### Android · Google Play
 
