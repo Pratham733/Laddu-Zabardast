@@ -198,6 +198,8 @@ export default function ProfilePage() {
   // Always prefer firstName, fallback to email prefix
   const displayName =
     user?.firstName || (user?.email ? user.email.split("@")[0] : "");
+  const tabClassName =
+    "min-h-12 min-w-0 flex-col gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-400 data-[state=active]:to-yellow-200 data-[state=active]:text-orange-900 dark:data-[state=active]:from-orange-500 dark:data-[state=active]:to-yellow-400 dark:data-[state=active]:text-zinc-900";
 
   return (
     <Container className="px-4 py-8 md:px-6 md:py-12">
@@ -228,22 +230,22 @@ export default function ProfilePage() {
         </Row>
       </Row>
       <Tabs defaultValue={params.get("tab") === "security" ? "security" : "profile"} className="w-full animate-fade-in">
-        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 md:w-auto mb-8 bg-orange-50/80 border-orange-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-700">
+        <TabsList aria-label="Profile sections" className="mb-6 grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-orange-200 bg-orange-50/80 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
           <TabsTrigger
             value="profile"
-            className="flex items-center gap-2 transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-400 data-[state=active]:to-yellow-200 data-[state=active]:text-orange-900 data-[state=active]:shadow-md dark:data-[state=active]:from-orange-500 dark:data-[state=active]:to-yellow-400 dark:data-[state=active]:text-zinc-900 dark:data-[state=active]:border-zinc-700"
+            className={tabClassName}
           >
             <Icon icon="User" className="h-4 w-4" /> Profile Details
           </TabsTrigger>
           <TabsTrigger
             value="addresses"
-            className="flex items-center gap-2 transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-400 data-[state=active]:to-yellow-200 data-[state=active]:text-orange-900 data-[state=active]:shadow-md dark:data-[state=active]:from-orange-500 dark:data-[state=active]:to-yellow-400 dark:data-[state=active]:text-zinc-900 dark:data-[state=active]:border-zinc-700"
+            className={tabClassName}
           >
             <Icon icon="MapPin" className="h-4 w-4" /> Addresses
           </TabsTrigger>
           <TabsTrigger
             value="security"
-            className="flex items-center gap-2 transition-all duration-200 data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-400 data-[state=active]:to-yellow-200 data-[state=active]:text-orange-900 data-[state=active]:shadow-md dark:data-[state=active]:from-orange-500 dark:data-[state=active]:to-yellow-400 dark:data-[state=active]:text-zinc-900 dark:data-[state=active]:border-zinc-700"
+            className={tabClassName}
           >
             <Icon icon="ShieldCheck" className="h-4 w-4" /> Security
           </TabsTrigger>
@@ -364,15 +366,15 @@ export default function ProfilePage() {
             {user.passwordLogin === false && <p className="mt-2 text-sm text-muted-foreground">This account signs in with Google.</p>}
           </div>
           {user.passwordLogin !== false && <PasswordManager />}
-          <section className="mx-auto mt-4 max-w-md rounded-xl border bg-card p-4">
-            <h2 className="font-semibold">Account deletion</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Request deletion of your Laddu Zabardast account and its associated data.</p>
-            <Link to="/delete-account" className="mt-2 inline-flex min-h-11 items-center font-medium text-destructive underline underline-offset-4">
-              Request account deletion
-            </Link>
-          </section>
         </TabsContent>
       </Tabs>
+      <section className="mx-auto mt-6 max-w-md rounded-xl border bg-card p-4">
+        <h2 className="font-semibold">Account deletion</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Request deletion of your Laddu Zabardast account and its associated data.</p>
+        <Link to="/delete-account" className="mt-2 inline-flex min-h-11 items-center font-medium text-destructive underline underline-offset-4">
+          Request account deletion
+        </Link>
+      </section>
     </Container>
   );
 }
