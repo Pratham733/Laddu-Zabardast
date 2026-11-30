@@ -10,6 +10,12 @@
 
 An authentic, modern e-commerce platform dedicated to handcrafted Indian artisanal sweets (*laddus*) and traditional homemade pickles (*achaar*). Built with a blazing-fast **Golang REST API backend** and an interactive, highly responsive **React + TypeScript + Vite frontend**.
 
+## Try the storefront
+
+[Open the live storefront](https://ladduzabardast.com.de/) · [Download the Android APK](downloads/Laddu-Zabardast.apk?raw=true)
+
+The Android test build connects to the live storefront API. Download and open the APK on an Android device, then follow the installation prompt.
+
 ---
 
 ## 📑 Table of Contents
