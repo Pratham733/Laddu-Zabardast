@@ -5,6 +5,7 @@ import { invoiceRoute, flushMail } from "./invoices";
 import { shoppingRoute } from "./shopping";
 import { Env, RequestError } from "./common";
 import { accountRoute } from "./accounts";
+import { deliveryRoute } from "./delivery";
 async function packets(statement: D1PreparedStatement): Promise<unknown[]> {
   const { results } = await statement.all<{ packet: string }>();
   return results.map((row) => JSON.parse(row.packet));
@@ -18,6 +19,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 
   const { pathname, searchParams } = new URL(request.url);
+  const delivery = await deliveryRoute(request, env, pathname);
+  if (delivery) return delivery;
   const google = await googleRoute(request, env, pathname);
   if (google) return google;
   const admin = await adminRoute(request, env, pathname);

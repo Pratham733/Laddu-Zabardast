@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { Review } from "@/types";
 import { ProductFoodDetails } from "@/components/product-food-details";
 import { SweetenerSelect } from "@/components/sweetener-select";
+import { ProductDeliveryCheck } from "@/components/delivery-estimate";
 import type { Product, Sweetener } from "@/models/product";
 import { sweetenerOptions } from "@/lib/sweeteners";
 import { useNavigate } from "react-router-dom";
@@ -143,7 +144,7 @@ interface PageProps {
 export default function Page({ params }: PageProps) {
   const { productId } = params;
   const [product, setProduct] = useState<Product | null>(null);
-  const [sweetener, setSweetener] = useState<Sweetener>("jaggery");
+  const [sweetener, setSweetener] = useState<Sweetener>();
   const [productLoading, setProductLoading] = useState(true);
   const navigate = useNavigate();
   const { addToCart, isInitialised: cartReady } = useCart();
@@ -155,7 +156,7 @@ export default function Page({ params }: PageProps) {
     let active = true;
     setProductLoading(true);
     setProduct(null);
-    setSweetener("jaggery");
+    setSweetener(undefined);
     getProductById(productId)
       .then(({ product }) => { if (active) setProduct(product); })
       .catch((error) => { if (active) console.error("Could not load product:", error); })
@@ -191,7 +192,8 @@ export default function Page({ params }: PageProps) {
     );
   }
 
-  const option = sweetenerOptions(product).find(entry => entry.value === sweetener);
+  const options = sweetenerOptions(product);
+  const option = options.find(entry => entry.value === sweetener) ?? options[0];
   const available = product.available !== false;
   const saved = wishlist.some((item) => item.id === product.id);
   return (
@@ -218,11 +220,12 @@ export default function Page({ params }: PageProps) {
             <h2 className="mb-2 font-semibold">Description</h2>
             <p className="whitespace-pre-wrap">{product.description || "No description available."}</p>
           </Box>
-          {product.category === "laddu" && <div className="mb-4"><SweetenerSelect product={product} value={sweetener} onChange={setSweetener} disabled={!available} /></div>}
+          {product.category === "laddu" && <div className="mb-4"><SweetenerSelect product={product} value={option?.value} onChange={setSweetener} disabled={!available} /></div>}
           <ProductFoodDetails product={product} sweetener={option?.value} />
+          <ProductDeliveryCheck price={option?.price ?? product.price} />
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Button type="button" className={primaryAction} disabled={!available || !product.id}
-              onClick={() => navigate(`/checkout?${new URLSearchParams({ buyNow: productId, ...(option ? { sweetener } : {}) })}`)}>
+              onClick={() => navigate(`/checkout?${new URLSearchParams({ buyNow: productId, ...(option ? { sweetener: option.value } : {}) })}`)}>
               Buy Now
             </Button>
             <Button type="button" variant="outline" className={productAction} disabled={!available || !product.id || !cartReady}

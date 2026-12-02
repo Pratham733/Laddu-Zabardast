@@ -38,7 +38,9 @@ import {
 } from "@/components/ui/form";
 import { useCart, useAuth, toast } from "@/hooks";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LoaderCircle, House, CreditCard, Landmark } from "lucide-react";
+import { LoaderCircle, CreditCard, Landmark } from "lucide-react";
+import { DeliveryEstimate, useDeliveryQuote } from "@/components/delivery-estimate";
+import { getDeliveryQuote } from "@/routes/delivery";
 import Image from "next/image";
 
 import type { Address, CartItem } from "@/models";
@@ -95,7 +97,7 @@ export default function CheckoutPage() {
   const orderItems = buyNow
     ? (directReady && directOrder.item ? [directOrder.item] : [])
     : cart;
-  const total = orderItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
+  const subtotal = orderItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
   const unavailable = orderItems.some(item => item.sweetenerUnavailable);
   const checkoutReady = buyNow ? directReady : isInitialised;
   const { user } = useAuth();
@@ -176,6 +178,16 @@ export default function CheckoutPage() {
     },
   });
 
+  const pin = form.watch("postalCode").trim();
+  const estimate = useDeliveryQuote(pin, subtotal);
+  const { quote } = estimate;
+  const total = (Math.round(subtotal * 100) + Math.round((quote?.deliveryFee ?? 0) * 100) -
+    Math.round((quote?.orderDiscount ?? 0) * 100)) / 100;
+  const displayedTotal = quote?.serviceable ? `₹${total.toFixed(2)}` : "—";
+  const deliveryAmount = quote?.serviceable
+    ? quote.deliveryFee ? `₹${quote.deliveryFee.toFixed(2)}` : "Free"
+    : estimate.loading ? "Checking…" : quote || estimate.failed ? "Unavailable" : "Enter PIN code";
+
   // Update default values if user loads after form init
   useEffect(() => {
     if (user) {
@@ -248,12 +260,17 @@ export default function CheckoutPage() {
       router.push(`/login?redirect=/checkout`);
       return;
     }
-    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable) return;
+    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable || !quote?.serviceable) return;
     setIsProcessing(true);
     setSubmitError("");
 
     try {
       const { instructions, ...shippingDetails } = data;
+      const latestQuote = await getDeliveryQuote(shippingDetails.postalCode, subtotal);
+      if (!latestQuote.serviceable || latestQuote.deliveryFee !== quote.deliveryFee || latestQuote.orderDiscount !== quote.orderDiscount) {
+        estimate.retry();
+        throw new Error("Delivery or offer details changed. Check the updated total before placing your order.");
+      }
       const orderData = {
         shippingDetails,
         instructions,
@@ -295,7 +312,7 @@ export default function CheckoutPage() {
     </Container>;
   }
 
-  if (!isClient || !checkoutReady || (total === 0 && !isProcessing)) {
+  if (!isClient || !checkoutReady || (subtotal === 0 && !isProcessing)) {
     return (
       <Container className="px-4 py-8 md:px-6 md:py-12">
         <h1 className="text-3xl font-bold mb-6 text-gradient">
@@ -348,16 +365,19 @@ export default function CheckoutPage() {
             <CardFooter className="flex-col items-start space-y-2 pt-4 border-t">
               <Row className="justify-between w-full">
                 <span>Subtotal</span>
-                <span>₹{total.toFixed(2)}</span>
+                <span>₹{subtotal.toFixed(2)}</span>
               </Row>
               <Row className="justify-between w-full">
-                <span>Shipping</span>
-                <span>Free</span>
+                <span>Delivery</span>
+                <span>{deliveryAmount}</span>
               </Row>
+              {!!quote?.orderDiscount && <Row className="justify-between w-full">
+                <span>{quote.offerTitle || "Discount"}</span><span>−₹{quote.orderDiscount.toFixed(2)}</span>
+              </Row>}
               <Separator />
               <Row className="justify-between w-full font-bold text-lg">
                 <span>Total</span>
-                <span>₹{total.toFixed(2)}</span>
+                <span>{displayedTotal}</span>
               </Row>
             </CardFooter>
           </Card>
@@ -494,12 +514,7 @@ export default function CheckoutPage() {
                             {addressLabel(addr)}
                           </SelectItem>
                         ))}
-                        <SelectItem value="new" className="flex items-center h-12 px-4 text-base">
-                          <Row className="items-center">
-                            <House className="mr-2 h-4 w-4" />
-                            Add Address
-                          </Row>
-                        </SelectItem>
+                        <SelectItem value="new" className="h-12 pl-8 pr-4 text-base">Add address</SelectItem>
                       </SelectContent>
                     </Select>
                   </FormItem>
@@ -549,7 +564,9 @@ export default function CheckoutPage() {
                           <FormLabel>Postal Code</FormLabel>
                           <FormControl>
                             <Input
-                              placeholder="12345"
+                              placeholder="110001"
+                              inputMode="numeric"
+                              maxLength={6}
                               {...field}
                               readOnly={selectedAddress !== "new"}
                               disabled={isProcessing || savingAddress || addressLoading}
@@ -579,6 +596,7 @@ export default function CheckoutPage() {
                     />
                   </Box>
 
+                  <DeliveryEstimate pin={pin} subtotal={subtotal} {...estimate} />
                   {selectedAddress === "new" && (
                     <div className="flex flex-wrap items-end gap-3">
                       <FormField control={form.control} name="state" render={({ field }) => (
@@ -685,14 +703,14 @@ export default function CheckoutPage() {
                   <InteractiveHoverButton
                     type="submit"
                     className="w-full mt-4 sm:mt-6 text-base sm:text-lg py-3 sm:py-4"
-                    disabled={isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable}
+                    disabled={isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !quote?.serviceable}
                   >
                     {isProcessing ? (
                       <>
                         <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />{" "}
                         Confirming Order...
                       </>
-                    ) : paymentMethod === "upi" ? (
+                    ) : !quote?.serviceable ? "Place Order" : paymentMethod === "upi" ? (
                       `I have made the UPI payment - ₹${total.toFixed(2)}`
                     ) : (
                       `Place Order (Cash on Delivery) - ₹${total.toFixed(2)}`

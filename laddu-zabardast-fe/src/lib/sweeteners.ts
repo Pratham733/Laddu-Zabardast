@@ -3,13 +3,16 @@ import { SWEETENERS, type Product, type Sweetener } from "@/models/product";
 
 export function sweetenerOptions(product: Product) {
   if (product.category !== "laddu") return [];
+  const base = product.sweetenerPrices?.standard ?? product.sweetenerPrices?.jaggery ?? product.price;
   return (Object.keys(SWEETENERS) as Sweetener[]).flatMap(value => {
-    const price = product.sweetenerPrices?.[value] ?? (value === "jaggery" ? product.price : undefined);
-    return price === undefined ? [] : [{ value, label: SWEETENERS[value], price }];
+    const price = product.sweetenerPrices?.[value] ?? (value === "jaggery" ? base : undefined);
+    if (price === undefined) return [];
+    const addOn = (Math.round(price * 100) - Math.round(base * 100)) / 100;
+    return [{ value, label: SWEETENERS[value], price, addOn }];
   });
 }
 
-export function priceProductLine(product: Product & { id: string; productId?: string }, quantity: number, choice: Sweetener = "jaggery"): CartItem {
+export function priceProductLine(product: Product & { id: string; productId?: string }, quantity: number, choice?: Sweetener): CartItem {
   const options = sweetenerOptions(product);
   const option = options.find(entry => entry.value === choice) ?? options[0];
   const productId = product.productId ?? product.id;

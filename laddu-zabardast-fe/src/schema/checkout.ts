@@ -9,7 +9,7 @@ export const checkoutSchema = z.object({
   phone: z.string().min(10, "Phone number must be at least 10 digits"),
   city: z.string().min(1, "City is required"),
   state: z.string().trim().optional(),
-  postalCode: z.string().min(1, "Postal code is required"),
+  postalCode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a six-digit Indian PIN code"),
   country: z.string().min(1, "Country is required"),
   instructions: z.string().trim().refine(
     (value) => Array.from(value).length <= ORDER_INSTRUCTIONS_LIMIT,

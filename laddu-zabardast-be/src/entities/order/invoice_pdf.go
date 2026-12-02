@@ -1,25 +1,16 @@
 package order
 
 import (
-	"github.com/Pratham733/laddu-zabardast-be/src/config"
-	"github.com/Pratham733/laddu-zabardast-be/src/invoicepdf"
-	"os"
 	"strings"
-)
 
-func configuredInvoiceValue(key string) string {
-	// Keep configured details compact enough to fit into the printed blocks.
-	value := []rune(strings.TrimSpace(os.Getenv(key)))
-	return string(value[:min(len(value), 280)])
-}
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicepdf"
+)
 
 func invoiceCustomerName(ord Order) string { return strings.TrimSpace(ord.ShippingDetails.Name) }
 
 func generatePDFBytes(ord Order, invoice issuedInvoice) []byte {
-	support := config.StoreSupport()
-	seller := invoicepdf.Seller{Name: configuredInvoiceValue("INVOICE_SELLER_NAME"), Address: configuredInvoiceValue("INVOICE_SELLER_ADDRESS"), BankDetails: configuredInvoiceValue("INVOICE_BANK_DETAILS"), Email: support.Email, Phones: support.Phones}
 	ship := ord.ShippingDetails
-	doc := invoicepdf.Document{ID: ord.ID, CreatedAt: ord.CreatedAt, Date: ord.Date, PaymentMethod: ord.PaymentMethod, PaymentStatus: ord.PaymentStatus, TotalAmount: ord.TotalAmount, Seller: seller,
+	doc := invoicepdf.Document{ID: ord.ID, CreatedAt: ord.CreatedAt, Date: ord.Date, PaymentMethod: ord.PaymentMethod, PaymentStatus: ord.PaymentStatus, TotalAmount: ord.TotalAmount,
 		ShippingDetails: invoicepdf.Shipping{Name: ship.Name, Email: ship.Email, Phone: ship.Phone, Address: ship.Address, Street: ship.Street, City: ship.City, State: ship.State, PostalCode: ship.PostalCode, Zip: ship.Zip, Country: ship.Country}}
 	for _, line := range ord.Items {
 		item := invoicepdf.Item{Name: line.Name, Quantity: line.Quantity, Price: line.Price, SweetenerLabel: line.Sweetener.Label()}

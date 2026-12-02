@@ -1,6 +1,5 @@
 import { WASI } from "@bjorn3/browser_wasi_shim";
 import module from "../generated/invoice.wasm";
-import type { Env } from "./common";
 import type { Order } from "./shopping";
 
 interface Renderer {
@@ -14,26 +13,16 @@ interface Renderer {
 export function renderInvoice(
   order: Order,
   number: string,
-  issuedAt: string,
-  env: Partial<Env>
+  issuedAt: string
 ): Uint8Array<ArrayBuffer> {
-  const seller = {
-    name: env.INVOICE_SELLER_NAME,
-    address: env.INVOICE_SELLER_ADDRESS,
-    bankDetails: env.INVOICE_BANK_DETAILS,
-    email: env.STORE_CONTACT_EMAIL,
-    phones: env.STORE_CONTACT_PHONES?.split(",")
-      .map((p) => p.trim())
-      .filter(Boolean),
-  };
   const labels: Record<string, string> = {
+    standard: "Standard",
     jaggery: "Jaggery",
     sugarfree: "Sugar-free",
     honey: "Honey",
   };
   const document = {
     ...order,
-    seller,
     items: order.items.map((item) => ({
       ...item,
       sweetenerLabel: labels[item.sweetener || ""],

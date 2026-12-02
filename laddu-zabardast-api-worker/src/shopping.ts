@@ -1,5 +1,6 @@
 import { currentUser } from "./accounts";
 import { digest, Env, payload, RequestError, str } from "./common";
+import { deliveryQuote } from "./delivery";
 
 export interface Product {
   id: string;
@@ -10,6 +11,7 @@ export interface Product {
   description: string;
   available: boolean;
   sweetenerPrices?: Record<string, number>;
+  sweetenerAddOns?: Record<string, number>;
 }
 type BoxItem = { productId: string; quantity: number; name: string };
 export interface Line {
@@ -23,6 +25,7 @@ export interface Line {
   category?: string;
   sweetener?: string;
   sweetenerPrices?: Record<string, number>;
+  sweetenerAddOns?: Record<string, number>;
   sweetenerUnavailable?: boolean;
   box?: { size: number; items: BoxItem[] };
 }
@@ -126,14 +129,15 @@ export async function priceItems(
       }
       const product = catalog.get(str(input.productId || input.id));
       if (!product) throw new RequestError("product unavailable");
+      const defaultSweetener = product.sweetenerPrices?.standard === undefined ? "jaggery" : "standard";
       const choice =
-        str(input.sweetener) || (product.category === "laddu" ? "jaggery" : "");
+        str(input.sweetener) || (product.category === "laddu" ? defaultSweetener : "");
       const prices =
         product.category === "laddu"
-          ? { ...product.sweetenerPrices, jaggery: product.price }
+          ? { [defaultSweetener]: product.price, ...product.sweetenerPrices }
           : undefined;
       let price = choice
-        ? prices?.[choice as keyof typeof prices]
+        ? prices && Object.hasOwn(prices, choice) ? prices[choice] : undefined
         : product.price;
       const unavailable = !!(refresh && choice && price === undefined);
       if (unavailable && typeof input.price === "number") price = input.price;
@@ -150,6 +154,7 @@ export async function priceItems(
         description: product.description,
         sweetener: choice || undefined,
         sweetenerPrices: prices,
+        sweetenerAddOns: product.sweetenerAddOns,
         sweetenerUnavailable: unavailable || undefined,
       });
     } catch (error) {
@@ -167,6 +172,13 @@ export interface Order {
   email: string;
   items: Line[];
   totalAmount: number;
+  subtotal?: number;
+  deliveryFee?: number;
+  orderDiscount?: number;
+  deliveryZone?: string | null;
+  deliveryMinDays?: number | null;
+  deliveryMaxDays?: number | null;
+  offerTitle?: string | null;
   paymentMethod: string;
   paymentStatus: string;
   status: string;
@@ -201,11 +213,12 @@ async function create(
     crypto.randomUUID();
   const hash = await digest(JSON.stringify(body));
   const lookup = env.DB.prepare(
-    "SELECT packet,request_hash FROM orders WHERE user_id=? AND request_id=?"
+    "SELECT packet,request_hash,deleted_at FROM orders WHERE user_id=? AND request_id=?"
   ).bind(user.id, key);
   const existing = async () => {
-    const row = await lookup.first<{ packet: string; request_hash: string }>();
+    const row = await lookup.first<{ packet: string; request_hash: string; deleted_at: string | null }>();
     if (!row) return;
+    if (row.deleted_at) throw new RequestError("this order was deleted", 409);
     if (row.request_hash !== hash)
       throw new RequestError("request ID was already used", 409);
     return creationReply(JSON.parse(row.packet), 200);
@@ -213,15 +226,14 @@ async function create(
   const previous = await existing();
   if (previous) return previous;
   const items = await priceItems(env, body.items);
-  const cents = items.reduce(
+  const subtotal = items.reduce(
     (sum, item) => sum + Math.round(item.price * 100) * item.quantity,
     0
   );
   if (
     !items.length ||
-    !Number.isSafeInteger(cents) ||
-    cents <= 0 ||
-    cents !== Math.round(Number(body.totalAmount) * 100)
+    !Number.isSafeInteger(subtotal) ||
+    subtotal <= 0
   )
     throw new RequestError(
       "product prices changed, refresh your cart before placing the order"
@@ -247,6 +259,11 @@ async function create(
     !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(shipping.email)
   )
     throw new RequestError("invalid shipping details");
+  const quote = await deliveryQuote(env, shipping.postalCode || shipping.zip, subtotal);
+  if (!quote.serviceable) throw new RequestError("Delivery is unavailable for this PIN code");
+  const cents = subtotal + Math.round(quote.deliveryFee * 100) - Math.round(quote.orderDiscount * 100);
+  if (cents !== Math.round(Number(body.totalAmount) * 100))
+    throw new RequestError("The order total changed. Check your cart and delivery estimate before placing the order.", 409);
   const instructions = str(body.instructions);
   if ([...instructions].length > 500)
     throw new RequestError("order instructions must be at most 500 characters");
@@ -266,6 +283,13 @@ async function create(
     email: user.email,
     items,
     totalAmount: cents / 100,
+    subtotal: subtotal / 100,
+    deliveryFee: quote.deliveryFee,
+    orderDiscount: quote.orderDiscount,
+    deliveryZone: quote.zone,
+    deliveryMinDays: quote.minDays,
+    deliveryMaxDays: quote.maxDays,
+    offerTitle: quote.offerTitle,
     paymentMethod: method,
     paymentStatus: "pending",
     status: "pending",
@@ -276,7 +300,7 @@ async function create(
     shippingDetails: shipping,
   };
   const statements = [
-    env.DB.prepare("INSERT INTO orders VALUES (?,?,?,?,?)").bind(
+    env.DB.prepare("INSERT INTO orders (id,user_id,request_id,request_hash,packet) VALUES (?,?,?,?,?)").bind(
       id,
       user.id,
       key,
@@ -316,7 +340,7 @@ function mailJobs(env: Env, order: Order, event: string) {
     .filter(([, to]) => !!to)
     .map(([kind, to]) =>
       env.DB.prepare(
-        "INSERT OR IGNORE INTO order_mail(order_id,event,kind,recipient) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND (?='confirmed' OR json_extract(packet,'$.orderStatus')=?))"
+        "INSERT OR IGNORE INTO order_mail(order_id,event,kind,recipient) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND deleted_at IS NULL AND (?='confirmed' OR json_extract(packet,'$.orderStatus')=?))"
       ).bind(order.id, event, kind, to, order.id, event, event)
     );
 }
@@ -371,7 +395,7 @@ export async function shoppingRoute(
   if (!detail && path === "/orders" && request.method === "GET") {
     const filter = new URL(request.url).searchParams.get("email");
     const rows = await env.DB.prepare(
-      "SELECT packet FROM orders WHERE (? OR user_id=?) AND (? IS NULL OR json_extract(packet,'$.email')=?) ORDER BY rowid DESC"
+      "SELECT packet FROM orders WHERE deleted_at IS NULL AND (? OR user_id=?) AND (? IS NULL OR json_extract(packet,'$.email')=?) ORDER BY rowid DESC"
     )
       .bind(
         admin ? 1 : 0,
@@ -388,8 +412,16 @@ export async function shoppingRoute(
     ? await payload(request)
     : {};
   const id = detail?.[1] || str(body.orderId);
+  if (request.method === "DELETE" && detail && !detail[2]) {
+    if (!admin) throw new RequestError("admin access required", 403);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET deleted_at=CURRENT_TIMESTAMP WHERE id=? AND deleted_at IS NULL").bind(id),
+      env.DB.prepare("DELETE FROM order_mail WHERE order_id=? AND sent_at IS NULL").bind(id),
+    ]);
+    return Response.json({ message: "Order deleted successfully" });
+  }
   const raw = await env.DB.prepare(
-    "SELECT packet FROM orders WHERE id=? AND (? OR user_id=?)"
+    "SELECT packet FROM orders WHERE id=? AND deleted_at IS NULL AND (? OR user_id=?)"
   )
     .bind(id, admin ? 1 : 0, user.id)
     .first<string>("packet");
@@ -459,10 +491,6 @@ export async function shoppingRoute(
   }
   if (detail && !detail[2] && request.method === "GET")
     return Response.json({ order });
-  if (request.method === "DELETE" && admin && detail && !detail[2]) {
-    await env.DB.prepare("DELETE FROM orders WHERE id=?").bind(id).run();
-    return Response.json({ message: "Order deleted successfully" });
-  }
   const cancel = detail?.[2] === "cancel" && request.method === "POST";
   if (!cancel && (!admin || !["PUT", "PATCH"].includes(request.method)))
     throw new RequestError("access denied", 403);
@@ -489,7 +517,7 @@ export async function shoppingRoute(
   order.status = order.orderStatus = next || order.orderStatus;
   order.paymentStatus = payment || order.paymentStatus;
   const [saved] = await env.DB.batch([
-    env.DB.prepare("UPDATE orders SET packet=? WHERE id=? AND packet=?").bind(
+    env.DB.prepare("UPDATE orders SET packet=? WHERE id=? AND packet=? AND deleted_at IS NULL").bind(
       JSON.stringify(order),
       id,
       raw

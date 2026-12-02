@@ -22,6 +22,13 @@ export interface Order {
   instructions?: string;
   items: OrderItem[];
   shippingDetails: ShippingDetails;
+  subtotal?: number;
+  deliveryFee?: number;
+  orderDiscount?: number;
+  deliveryZone?: string | null;
+  deliveryMinDays?: number | null;
+  deliveryMaxDays?: number | null;
+  offerTitle?: string | null;
   totalAmount: number;
   paymentStatus: any;
   paymentMethod?: 'cod' | 'card' | 'upi' | 'cash';

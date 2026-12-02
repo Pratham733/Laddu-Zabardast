@@ -4,19 +4,18 @@ import (
 	"bytes"
 	"fmt"
 	"math"
-
 	"strings"
-	"time"
 )
 
 const (
-	invoicePageStart  = 759
-	invoiceItemHeader = 25
-	pageWidth         = 595
-	pageHeight        = 842
+	invoicePageStart  = 608
+	invoiceItemHeader = 34
+	pageWidth         = 612
+	pageHeight        = 792
 	leftEdge          = 30
-	rightEdge         = pageWidth - leftEdge
-	minItemY          = 62
+	rightEdge         = 582
+	minItemY          = 48
+	templateFooterTop = 232
 	ink               = "0.08 0.08 0.08"
 	navy              = "0.08 0.16 0.30"
 	gray              = "0.92 0.93 0.94"
@@ -25,6 +24,7 @@ const (
 
 type invoiceLayout struct {
 	invoice Metadata
+	order   Document
 	pages   []*bytes.Buffer
 	page    *bytes.Buffer
 	y       int
@@ -115,61 +115,28 @@ func boxAt(page *bytes.Buffer, x, y, w, h int) {
 func (d *invoiceLayout) startPage() {
 	d.page = new(bytes.Buffer)
 	d.pages = append(d.pages, d.page)
-	// Put the logo in the title area so seller details can use the full grid width.
-	const logoSize = 40
-	scale := logoSize / float64(max(invoiceLogo.width, invoiceLogo.height))
-	fmt.Fprintf(d.page, "q %.2f 0 0 %.2f %d %d cm /Logo Do Q\n", scale*float64(invoiceLogo.width), scale*float64(invoiceLogo.height), leftEdge, 766)
-	const title = "INVOICE"
-	textAt(d.page, (pageWidth-textWidth(title, 18))/2, 795, 18, "F2", ink, title)
+	// On later pages the header ends after the seller and invoice details.
 	if len(d.pages) > 1 {
-		textAt(d.page, leftEdge+56, 770, 9, "F1", ink, "Invoice no. "+d.invoice.Number+" (continued)")
+		fmt.Fprint(d.page, "q 0 634 612 158 re W n ")
+	}
+	fmt.Fprint(d.page, "q 556 0 0 143 28 617 cm /Header Do Q\n")
+	if len(d.pages) > 1 {
+		fmt.Fprint(d.page, "Q\n")
+	}
+	rows := nonEmpty(
+		"Invoice No.: "+d.invoice.Number,
+		"Invoice Date: "+d.invoice.IssuedAt.In(invoiceZone).Format("02-Jan-2006"),
+		"Place of Supply: "+strings.TrimSpace(d.order.ShippingDetails.State),
+		"Reverse Charge: No",
+		"Transport Mode: Road / Courier",
+	)
+	for i, detail := range rows {
+		textAt(d.page, 344, 706-i*11, 8, "F1", ink, detail)
+	}
+	if len(d.pages) > 1 {
+		textAt(d.page, 344, 646, 8, "F2", ink, "Continued")
 	}
 	d.y = invoicePageStart
-}
-
-type invoiceBlock struct {
-	title string
-	lines []string
-}
-
-func (d *invoiceLayout) blockRow(split int, left, right invoiceBlock) {
-	const fontSize, leading, padding = 9, 13, 7
-	leftWidth, rightWidth := split-leftEdge, rightEdge-split
-	leftLines := wrapBlock(left.lines, fontSize, leftWidth-2*padding)
-	rightLines := wrapBlock(right.lines, fontSize, rightWidth-2*padding)
-	for {
-		if d.y < minItemY+52 {
-			d.startPage()
-		}
-		capacity := (d.y - minItemY - 26) / leading
-		count := min(capacity, max(len(leftLines), len(rightLines)))
-		height := 26 + count*leading
-		for _, cell := range []struct {
-			x, width int
-			title    string
-			lines    []string
-		}{{leftEdge, leftWidth, left.title, leftLines[:min(count, len(leftLines))]}, {split, rightWidth, right.title, rightLines[:min(count, len(rightLines))]}} {
-			boxAt(d.page, cell.x, d.y-height, cell.width, height)
-			size := 10
-			for size > 6 && textWidth(cell.title, size) > float64(cell.width-2*padding) {
-				size--
-			}
-			title := wrapInvoiceText(cell.title, size, cell.width-2*padding)
-			if len(title) > 0 {
-				textAt(d.page, float64(cell.x+padding), d.y-15, size, "F2", navy, title[0])
-			}
-			for i, detail := range cell.lines {
-				textAt(d.page, float64(cell.x+padding), d.y-30-i*leading, fontSize, "F1", ink, detail)
-			}
-		}
-		d.y -= height
-		leftLines = leftLines[min(count, len(leftLines)):]
-		rightLines = rightLines[min(count, len(rightLines)):]
-		if len(leftLines) == 0 && len(rightLines) == 0 {
-			return
-		}
-		d.startPage()
-	}
 }
 
 func wrapBlock(lines []string, fontSize, width int) []string {
@@ -180,12 +147,8 @@ func wrapBlock(lines []string, fontSize, width int) []string {
 	return result
 }
 
-func invoiceCustomerName(ord Document) string {
-	return strings.TrimSpace(ord.ShippingDetails.Name)
-}
-
-func (d *invoiceLayout) orderDetails(ord Document) {
-	shipping := ord.ShippingDetails
+func (d *invoiceLayout) orderDetails() {
+	shipping := d.order.ShippingDetails
 	addr := shipping.Address
 	if addr == "" {
 		addr = shipping.Street
@@ -195,32 +158,36 @@ func (d *invoiceLayout) orderDetails(ord Document) {
 		postal = shipping.Zip
 	}
 	address := strings.Join(nonEmpty(addr, shipping.City, shipping.State, postal, shipping.Country), ", ")
-	support := ord.Seller
-	name := ord.Seller.Name
-	if name == "" {
-		name = "Laddu Zabardast"
+	lines := wrapBlock(nonEmpty(shipping.Name, address, shipping.Email, shipping.Phone), 8, 219)
+	first := true
+	for len(lines) != 0 || first {
+		top := 617
+		minHeight := 75
+		if !first {
+			top = d.y
+			minHeight = 36
+			textAt(d.page, 41, top-10, 8, "F2", navy, "DETAILS OF RECEIVER / BILLED TO:")
+			textAt(d.page, 344, top-10, 8, "F2", navy, "DETAILS OF CONSIGNEE / SHIPPED TO:")
+			top -= 17
+		}
+		take := min(len(lines), (top-minItemY-12)/11)
+		height := max(minHeight, 12+take*11)
+		for _, x := range []int{35, 338, 576} {
+			rect(d.page, x, top-height, 1, height, ink)
+		}
+		rect(d.page, 35, top-height, 542, 1, ink)
+		for i, detail := range lines[:take] {
+			textAt(d.page, 41, top-8-i*11, 8, "F1", ink, detail)
+			textAt(d.page, 344, top-8-i*11, 8, "F1", ink, detail)
+		}
+		lines = lines[take:]
+		if len(lines) == 0 {
+			d.y = top - height - 44
+			return
+		}
+		d.startPage()
+		first = false
 	}
-	seller := invoiceBlock{name, nonEmpty(ord.Seller.Address, "Email: "+support.Email, strings.Join(support.Phones, ", "))}
-	orderDate := ord.CreatedAt
-	if orderDate == "" {
-		orderDate = ord.Date
-	}
-	if parsed, err := time.Parse(time.RFC3339, orderDate); err == nil {
-		orderDate = parsed.In(invoiceZone).Format("02 Jan 2006")
-	}
-	refs := invoiceBlock{"INVOICE DETAILS", nonEmpty(
-		"Invoice No.: "+d.invoice.Number,
-		"Invoice Date: "+d.invoice.IssuedAt.In(invoiceZone).Format("02 Jan 2006"),
-		"Order Ref.: "+ord.ID,
-		"Ordered: "+orderDate,
-	)}
-	if shipping.State != "" {
-		refs.lines = append(refs.lines, "Delivery State: "+shipping.State)
-	}
-	d.blockRow(326, seller, refs)
-	customer := nonEmpty(invoiceCustomerName(ord), address, shipping.Email, shipping.Phone)
-	d.blockRow(326, invoiceBlock{"BILLED TO", customer}, invoiceBlock{"SHIPPED TO", customer})
-	d.y -= 26
 }
 
 func nonEmpty(values ...string) []string {
@@ -246,7 +213,7 @@ func paymentLabel(status string) string {
 	}
 }
 
-var itemEdges = [...]int{leftEdge, 55, 236, 282, 310, 343, 398, 458, 501, rightEdge}
+var itemEdges = [...]int{leftEdge, 55, 209, 262, 297, 331, 388, 465, 523, rightEdge}
 
 func itemGrid(page *bytes.Buffer, bottom, top int) {
 	boxAt(page, leftEdge, bottom, rightEdge-leftEdge, top-bottom)
@@ -263,8 +230,12 @@ func (d *invoiceLayout) itemHeader() {
 	d.y -= invoiceItemHeader
 	rect(d.page, leftEdge, d.y, rightEdge-leftEdge, invoiceItemHeader, gray)
 	itemGrid(d.page, d.y, top)
-	for i, title := range []string{"S.N.", "Description of Goods / Services", "HSN/SAC", "Qty", "Unit", "Rate (INR)", "Taxable Value", "GST", "Total (INR)"} {
+	for i, title := range []string{"S.N.", "Description of Goods / Services", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable Value", "IGST", "Total"} {
 		textAt(d.page, float64(itemEdges[i]+5), top-16, 8, "F2", ink, title)
+	}
+	rect(d.page, leftEdge, top-4, rightEdge-leftEdge, 4, ink)
+	for _, column := range []int{5, 6, 8} {
+		textAt(d.page, float64(itemEdges[column]+5), top-27, 7, "F1", ink, "(INR)")
 	}
 }
 
@@ -388,52 +359,64 @@ func (d *invoiceLayout) totals(ord Document) {
 	case "upi":
 		method = "UPI"
 	}
-	payment := nonEmpty(method, paymentLabel(ord.PaymentStatus))
-	bankDetails := ord.Seller.BankDetails
-	if bankDetails != "" {
-		payment = append(payment, nonEmpty(strings.Split(bankDetails, "\n")...)...)
+	subtotal := ord.Subtotal
+	if subtotal == 0 {
+		subtotal = ord.TotalAmount
 	}
+	rows := []struct{ label, value string }{{"Items subtotal", invoiceMoney(subtotal)}}
+	if ord.DeliveryFee != 0 {
+		rows = append(rows, struct{ label, value string }{"Delivery charge", invoiceMoney(ord.DeliveryFee)})
+	}
+	if ord.OrderDiscount != 0 {
+		rows = append(rows, struct{ label, value string }{"Offer discount", invoiceMoney(-ord.OrderDiscount)})
+	}
+	rows = append(rows, []struct{ label, value string }{
+		{"Integrated GST (IGST)", "-"}, {"Central GST (CGST)", "-"},
+		{"State GST (SGST)", "-"}, {"Round Off", "0.00"},
+		{"Invoice Total (INR)", invoiceMoney(ord.TotalAmount)},
+	}...)
 	words := wrapInvoiceText("Invoice Value (in words): "+invoiceTotalWords(ord.TotalAmount), 9, rightEdge-leftEdge-14)
-	paymentLines := wrapBlock(payment, 9, 318-leftEdge-14)
-	if d.y < minItemY+170+13*(len(words)+len(paymentLines)) {
+	const rowHeight = 12
+	const paymentSpace = 18
+	const wordsPadding = 10
+	if d.y < templateFooterTop+paymentSpace+wordsPadding+rowHeight*(len(rows)+len(words)) {
 		d.startPage()
 	}
-	total := invoiceMoney(ord.TotalAmount)
-	for i, entry := range []struct{ label, value string }{
-		{"Subtotal", total}, {"Integrated GST (IGST)", "-"}, {"Central GST (CGST)", "-"},
-		{"State GST (SGST)", "-"}, {"Invoice Total (INR)", total},
-	} {
-		if i == 4 {
-			rect(d.page, leftEdge, d.y-19, rightEdge-leftEdge, 19, gray)
+	for i, entry := range rows {
+		if i == len(rows)-1 {
+			rect(d.page, leftEdge, d.y-rowHeight, rightEdge-leftEdge, rowHeight, gray)
 		}
-		boxAt(d.page, leftEdge, d.y-19, rightEdge-leftEdge, 19)
-		rect(d.page, 483, d.y-19, 1, 19, line)
-		textAt(d.page, 473-textWidth(entry.label, 9), d.y-13, 9, "F2", ink, entry.label)
-		textAt(d.page, rightEdge-7-textWidth(entry.value, 9), d.y-13, 9, "F1", ink, entry.value)
-		d.y -= 19
+		boxAt(d.page, leftEdge, d.y-rowHeight, rightEdge-leftEdge, rowHeight)
+		rect(d.page, 523, d.y-rowHeight, 1, rowHeight, line)
+		textAt(d.page, 516-textWidth(entry.label, 8), d.y-9, 8, "F2", ink, entry.label)
+		textAt(d.page, rightEdge-5-textWidth(entry.value, 8), d.y-9, 8, "F1", ink, entry.value)
+		d.y -= rowHeight
 	}
-	d.y -= 18
-	height := 12 + 13*len(words)
-	boxAt(d.page, leftEdge, d.y-height, rightEdge-leftEdge, height)
+	if payment := strings.Join(nonEmpty(method, paymentLabel(ord.PaymentStatus)), " - "); payment != "" {
+		textAt(d.page, leftEdge+5, d.y-12, 8, "F1", ink, payment)
+	}
+	d.y -= paymentSpace
+	height := wordsPadding + rowHeight*len(words)
+	boxAt(d.page, 33, d.y-height, 546, height)
 	for i, entry := range words {
-		textAt(d.page, leftEdge+7, d.y-15-i*13, 9, "F2", ink, entry)
+		textAt(d.page, 38, d.y-13-i*12, 9, "F2", ink, entry)
 	}
-	d.y -= height + 18
-	d.blockRow(318, invoiceBlock{"PAYMENT DETAILS", payment}, invoiceBlock{"LADDU ZABARDAST", []string{"Authorized signatory", " "}})
+	fmt.Fprint(d.page, "q 556 0 0 152 28 80 cm /Footer Do Q\n")
 }
 
 func Render(ord Document, invoice Metadata) []byte {
-	d := invoiceLayout{invoice: invoice}
+	d := invoiceLayout{invoice: invoice, order: ord}
 	d.startPage()
-	d.orderDetails(ord)
+	d.orderDetails()
 	d.itemHeader()
 	for i, item := range ord.Items {
 		d.item(i+1, item)
 	}
 	d.totals(ord)
-	for i, page := range d.pages {
-		rect(page, leftEdge, 48, rightEdge-leftEdge, 1, line)
-		textAt(page, 488, 32, 9, "F1", ink, fmt.Sprintf("Page %d of %d", i+1, len(d.pages)))
+	if len(d.pages) > 1 {
+		for i, page := range d.pages {
+			textAt(page, 488, 32, 9, "F1", ink, fmt.Sprintf("Page %d of %d", i+1, len(d.pages)))
+		}
 	}
 	return encodeInvoicePDF(d.pages)
 }
@@ -441,7 +424,7 @@ func Render(ord Document, invoice Metadata) []byte {
 func encodeInvoicePDF(pages []*bytes.Buffer) []byte {
 	var pdf bytes.Buffer
 	pdf.WriteString("%PDF-1.4\n")
-	const logoID, maskID, firstPageID = 5, 6, 7
+	const headerID, footerID, firstPageID = 5, 6, 7
 	offsets := make([]int, firstPageID+2*len(pages))
 	writeObject := func(id int, format string, args ...any) {
 		offsets[id] = pdf.Len()
@@ -458,13 +441,13 @@ func encodeInvoicePDF(pages []*bytes.Buffer) []byte {
 	writeObject(2, "<< /Type /Pages /Kids [%s] /Count %d >>", kids.String(), len(pages))
 	writeObject(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
 	writeObject(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
-	writeObject(logoID, "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask %d 0 R /Length %d >>\nstream\n%s\nendstream",
-		invoiceLogo.width, invoiceLogo.height, maskID, len(invoiceLogo.rgb), invoiceLogo.rgb)
-	writeObject(maskID, "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream",
-		invoiceLogo.width, invoiceLogo.height, len(invoiceLogo.alpha), invoiceLogo.alpha)
+	for i, strip := range []templateStrip{headerStrip, footerStrip} {
+		writeObject(headerID+i, "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace [/Indexed /DeviceRGB %d <%x>] /BitsPerComponent 4 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 4 /Columns %d >> /Length %d >>\nstream\n%s\nendstream",
+			strip.width, strip.height, len(strip.palette)/3-1, strip.palette, strip.width, len(strip.data), strip.data)
+	}
 	for i, page := range pages {
 		id := firstPageID + 2*i
-		writeObject(id, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Logo %d 0 R >> >> /Contents %d 0 R >>", pageWidth, pageHeight, logoID, id+1)
+		writeObject(id, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Header %d 0 R /Footer %d 0 R >> >> /Contents %d 0 R >>", pageWidth, pageHeight, headerID, footerID, id+1)
 		compressed := deflatePDF(page.Bytes())
 		writeObject(id+1, "<< /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream", len(compressed), compressed)
 	}

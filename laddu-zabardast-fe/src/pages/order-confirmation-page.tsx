@@ -148,6 +148,8 @@ export default function OrderConfirmationPage() {
               <OrderSummary items={order.items} />
             </Box>
             <OrderInstructions instructions={order.instructions} />
+            {order.deliveryFee !== undefined && <p className="text-sm text-muted-foreground">Delivery {order.deliveryFee ? `₹${order.deliveryFee.toFixed(2)}` : "free"}{order.deliveryMinDays ? ` · Estimated ${order.deliveryMinDays}–${order.deliveryMaxDays} days` : ""}</p>}
+            {!!order.orderDiscount && <p className="text-sm text-muted-foreground">{order.offerTitle || "Offer discount"} −₹{order.orderDiscount.toFixed(2)}</p>}
             <Row className="flex-col md:flex-row md:items-center md:justify-between gap-2 mt-4">
               {order.paymentMethod?.toLowerCase() === "cod" && (
                 <p className="text-sm text-muted-foreground">Cash on delivery</p>

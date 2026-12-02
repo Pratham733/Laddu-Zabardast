@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, ExternalLink, FileText, LayoutDashboard, ListOrdered, Package, PanelsTopLeft, RefreshCw, Store } from "lucide-react";
+import { ArrowRight, ExternalLink, FileText, LayoutDashboard, ListOrdered, Package, PanelsTopLeft, RefreshCw, Store, Tags, Truck } from "lucide-react";
 import type { Order, Product } from "@/models";
 import type { BannerItem, CreateBannerPayload } from "@/models/banner";
-import { getOrders, updateOrderStatus, updatePaymentStatus } from "@/routes/orders";
+import { deleteOrder, getOrders, updateOrderStatus, updatePaymentStatus } from "@/routes/orders";
 import { addProduct, deleteProduct, getProducts, updateProduct } from "@/routes/products";
 import { createBanner, deleteBanner, getAllBannersAdmin, updateBanner } from "@/routes/banner";
 import { toast } from "@/hooks";
@@ -17,6 +17,7 @@ import { StorefrontPanel } from "@/components/admin/storefront-panel";
 import { CatalogPanel } from "@/components/admin/catalog-panel";
 import { BannersPanel } from "@/components/admin/banners-panel";
 import { OrdersPanel, type OrderFilter } from "@/components/admin/orders-panel";
+import { DeliveryPanel, OffersPanel } from "@/components/admin/delivery-panels";
 import { errorMessage, formatMoney, formatOrderDate, isPaid, orderStatus } from "@/lib/store-display";
 
 const InvoiceHistoryPanel = lazy(() => import("@/components/admin/invoice-history-panel"));
@@ -27,6 +28,8 @@ const sections = [
   { value: "history", label: "Order History", icon: FileText },
   { value: "products", label: "Products", icon: Package },
   { value: "banners", label: "Banners", icon: PanelsTopLeft },
+  { value: "offers", label: "Offers", icon: Tags },
+  { value: "delivery", label: "Delivery", icon: Truck },
   { value: "storefront", label: "Storefront", icon: Store },
 ] as const;
 type Section = typeof sections[number]["value"];
@@ -76,6 +79,18 @@ export default function AdminPage() {
   const handleStatus = async (id: string, status: string) => {
     if (status === "cancelled") { setActionError(""); setConfirmation({ title: "Cancel this order?", description: "The customer will see this order as cancelled. Check the order details before continuing.", label: "Cancel order", action: () => changeStatus(id, status) }); }
     else await changeStatus(id, status);
+  };
+  const removeOrder = (id: string) => {
+    setActionError("");
+    setConfirmation({
+      title: "Delete this order?",
+      description: "This removes the order from the dashboard and customer order history. Its invoice stays in the archive.",
+      label: "Delete order",
+      action: () => mutate(id, async () => {
+        await deleteOrder(id);
+        setOrders(current => current.filter(order => order.id !== id));
+      }, "Order deleted"),
+    });
   };
   const saveProduct = (value: Omit<Product, "id">) => mutate("product", async () => {
     const result = productEditor?.product?.id ? await updateProduct(productEditor.product.id, value) : await addProduct(value);
@@ -130,8 +145,10 @@ export default function AdminPage() {
         {section === "history" && <Suspense fallback={<LoadingState label="Opening order history…" />}><InvoiceHistoryPanel /></Suspense>}
       </TabsContent>
       <TabsContent value="storefront"><StorefrontPanel /></TabsContent>
+      <TabsContent value="offers"><OffersPanel /></TabsContent>
+      <TabsContent value="delivery"><DeliveryPanel /></TabsContent>
       {(["orders", "products", "banners"] as const).map(tab => <TabsContent key={tab} value={tab}>
-        {loading ? <LoadingState label={`Loading ${tab}…`} /> : errors[tab] ? <ErrorState message={errors[tab]!} onRetry={() => void refresh()} /> : tab === "orders" ? <OrdersPanel orders={orders} busy={busy} query={query} filter={filter} onQuery={setQuery} onFilter={setFilter} onStatus={handleStatus} onPaid={order => { setActionError(""); setConfirmation({ title: "Confirm payment received", description: `Mark ${formatMoney(order.totalAmount)} as received for this order. Use this after collecting the customer's payment.`, label: "Mark as paid", action: () => mutate(order.id!, async () => { await updatePaymentStatus(order.id!, "paid"); setOrders(current => current.map(item => item.id === order.id ? { ...item, paymentStatus: "paid" } : item)); }, "Payment recorded") }); }} /> : tab === "products" ? <CatalogPanel products={products} busy={busy} onAdd={() => setProductEditor({ product: null })} onEdit={product => setProductEditor({ product })} onDelete={removeProduct} /> : <BannersPanel banners={banners} busy={busy} onAdd={() => setBannerEditor({ banner: null })} onEdit={banner => setBannerEditor({ banner })} onDelete={removeBanner} onToggle={toggleBanner} onMove={moveBanner} />}
+        {loading ? <LoadingState label={`Loading ${tab}…`} /> : errors[tab] ? <ErrorState message={errors[tab]!} onRetry={() => void refresh()} /> : tab === "orders" ? <OrdersPanel orders={orders} busy={busy} query={query} filter={filter} onQuery={setQuery} onFilter={setFilter} onStatus={handleStatus} onDelete={removeOrder} onPaid={order => { setActionError(""); setConfirmation({ title: "Confirm payment received", description: `Mark ${formatMoney(order.totalAmount)} as received for this order. Use this after collecting the customer's payment.`, label: "Mark as paid", action: () => mutate(order.id!, async () => { await updatePaymentStatus(order.id!, "paid"); setOrders(current => current.map(item => item.id === order.id ? { ...item, paymentStatus: "paid" } : item)); }, "Payment recorded") }); }} /> : tab === "products" ? <CatalogPanel products={products} busy={busy} onAdd={() => setProductEditor({ product: null })} onEdit={product => setProductEditor({ product })} onDelete={removeProduct} /> : <BannersPanel banners={banners} busy={busy} onAdd={() => setBannerEditor({ banner: null })} onEdit={banner => setBannerEditor({ banner })} onDelete={removeBanner} onToggle={toggleBanner} onMove={moveBanner} />}
       </TabsContent>)}
     </Tabs>
     {productEditor && <ProductEditor product={productEditor.product} onClose={() => setProductEditor(undefined)} onSave={saveProduct} />}

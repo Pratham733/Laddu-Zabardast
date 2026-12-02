@@ -1,7 +1,4 @@
 export interface Env {
-  INVOICE_SELLER_NAME?: string;
-  INVOICE_SELLER_ADDRESS?: string;
-  INVOICE_BANK_DETAILS?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_CALLBACK_URL?: string;

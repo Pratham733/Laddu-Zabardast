@@ -25,8 +25,7 @@ async function archived(env: Env, invoice: Invoice) {
   const bytes = renderInvoice(
     JSON.parse(invoice.snapshot),
     numberOf(invoice),
-    invoice.issued_at,
-    env
+    invoice.issued_at
   );
   await env.INVOICES.put(key, bytes, {
     onlyIf: { etagDoesNotMatch: "*" },
@@ -65,7 +64,7 @@ export async function invoiceRoute(req: Request, env: Env, path: string) {
       .replaceAll("-", "");
     // Older orders may predate invoice archiving. Allocate only on an authorized read.
     await env.DB.prepare(
-      "INSERT INTO invoices(order_id,user_id,day,serial,issued_at,customer,total_paise,snapshot) SELECT id,user_id,?,(SELECT coalesce(max(serial),0)+1 FROM invoices WHERE day=?),strftime('%Y-%m-%dT%H:%M:%fZ','now'),json_extract(packet,'$.shippingDetails.name'),CAST(round(json_extract(packet,'$.totalAmount')*100) AS INTEGER),packet FROM orders WHERE id=? AND (user_id=? OR ?) AND NOT EXISTS(SELECT 1 FROM invoices WHERE order_id=?)"
+      "INSERT INTO invoices(order_id,user_id,day,serial,issued_at,customer,total_paise,snapshot) SELECT id,user_id,?,(SELECT coalesce(max(serial),0)+1 FROM invoices WHERE day=?),strftime('%Y-%m-%dT%H:%M:%fZ','now'),json_extract(packet,'$.shippingDetails.name'),CAST(round(json_extract(packet,'$.totalAmount')*100) AS INTEGER),packet FROM orders WHERE id=? AND deleted_at IS NULL AND (user_id=? OR ?) AND NOT EXISTS(SELECT 1 FROM invoices WHERE order_id=?)"
     )
       .bind(day, day, id, user.id, user.role === "admin" ? 1 : 0, id)
       .run();
@@ -173,7 +172,7 @@ export async function flushMail(env: Env) {
   if (!env.ORDER_EMAIL_FROM || !env.RESEND_API_KEY) return;
   for (let count = 0; count < 5; count++) {
     const job = await env.DB.prepare(
-      "UPDATE order_mail SET attempts=attempts+1,due=unixepoch()+300 WHERE rowid=(SELECT rowid FROM order_mail WHERE sent_at IS NULL AND due<=unixepoch() AND attempts<12 ORDER BY due,rowid LIMIT 1) RETURNING *"
+      "UPDATE order_mail SET attempts=attempts+1,due=unixepoch()+300 WHERE rowid=(SELECT order_mail.rowid FROM order_mail JOIN orders ON orders.id=order_mail.order_id AND orders.deleted_at IS NULL WHERE sent_at IS NULL AND due<=unixepoch() AND attempts<12 ORDER BY due,order_mail.rowid LIMIT 1) RETURNING *"
     ).first<Job>();
     if (!job) return;
     const key = [job.order_id, job.event, job.kind] as const;
@@ -185,7 +184,7 @@ export async function flushMail(env: Env) {
         .first<Invoice>();
       // Imported orders can predate invoice archiving.
       const snapshot = invoice?.snapshot ?? await env.DB.prepare(
-        "SELECT packet FROM orders WHERE id=?"
+        "SELECT packet FROM orders WHERE id=? AND deleted_at IS NULL"
       ).bind(job.order_id).first<string>("packet");
       if (!snapshot) throw new Error("Order unavailable");
       const order: Order = JSON.parse(snapshot);

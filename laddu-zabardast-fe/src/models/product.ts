@@ -1,4 +1,4 @@
-export const SWEETENERS = { jaggery: "Jaggery", sugarfree: "Sugar-free", honey: "Honey" } as const;
+export const SWEETENERS = { standard: "Standard", jaggery: "Jaggery", sugarfree: "Sugar-free", honey: "Honey" } as const;
 export type Sweetener = keyof typeof SWEETENERS;
 export type SweetenerPrices = Partial<Record<Sweetener, number>>;
 export interface FoodDetails {
@@ -20,6 +20,7 @@ export interface Product {
   bestSeller?: boolean;
   newArrival?: boolean;
   sweetenerPrices?: SweetenerPrices;
+  sweetenerAddOns?: SweetenerPrices;
   foodDetails?: FoodDetails;
   variantDetails?: VariantFoodDetails;
   id?: string;

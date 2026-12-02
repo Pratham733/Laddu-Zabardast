@@ -8,6 +8,7 @@ import (
 type Sweetener string
 
 const (
+	Standard  Sweetener = "standard"
 	Jaggery   Sweetener = "jaggery"
 	SugarFree Sweetener = "sugarfree"
 	Honey     Sweetener = "honey"
@@ -15,6 +16,8 @@ const (
 
 func (s Sweetener) Label() string {
 	switch s {
+	case Standard:
+		return "Standard"
 	case Jaggery:
 		return "Jaggery"
 	case SugarFree:
@@ -33,7 +36,7 @@ func validPrice(price float64) bool {
 
 func validateSweetenerPrices(prices map[Sweetener]float64) error {
 	for choice, price := range prices {
-		if (choice != SugarFree && choice != Honey) || !validPrice(price) {
+		if (choice != SugarFree && choice != Honey && choice != Jaggery && choice != Standard) || !validPrice(price) {
 			return fmt.Errorf("each sweetener option needs a supported name and a positive price with at most two decimal places")
 		}
 	}
@@ -45,7 +48,7 @@ func (p Product) Options() map[Sweetener]float64 {
 		return nil
 	}
 	prices := map[Sweetener]float64{Jaggery: math.Round(p.Price*100) / 100}
-	for _, choice := range []Sweetener{SugarFree, Honey} {
+	for _, choice := range []Sweetener{Standard, Jaggery, SugarFree, Honey} {
 		if price := p.SweetenerPrices[choice]; validPrice(price) {
 			prices[choice] = price
 		}
@@ -53,13 +56,17 @@ func (p Product) Options() map[Sweetener]float64 {
 	return prices
 }
 
-// UnitPrice resolves legacy laddu lines to jaggery and rejects unavailable choices.
+// UnitPrice uses the base variant when available and resolves legacy laddu lines to jaggery.
 func (p Product) UnitPrice(choice Sweetener) (Sweetener, float64, error) {
 	if p.Category == string(TypeLaddu) {
+		options := p.Options()
 		if choice == "" {
 			choice = Jaggery
+			if options[Standard] > 0 {
+				choice = Standard
+			}
 		}
-		if price := p.Options()[choice]; price > 0 {
+		if price := options[choice]; price > 0 {
 			return choice, price, nil
 		}
 	} else if choice == "" && p.Price > 0 {

@@ -15,10 +15,19 @@ import {
 import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router-dom";
 import { THEMES } from "@/utils/constants";
+import { Capacitor } from "@capacitor/core";
+import { House, Store, ClipboardList, UserRound } from "lucide-react";
 
 interface ClientLayoutProps {
   children: React.ReactNode;
 }
+
+const mobileLinks = [
+  { path: "/", label: "Home", icon: House },
+  { path: "/shop", label: "Shop", icon: Store },
+  { path: "/orders", label: "Orders", icon: ClipboardList },
+  { path: "/profile", label: "Profile", icon: UserRound },
+];
 
 function MuiThemeAppWrapper({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useTheme();
@@ -113,6 +122,7 @@ export function ClientLayout({ children }: ClientLayoutProps) {
   const route = pathname.replace(/\/+$/, "");
   const isAccountPage = route === "/login" || route === "/signup" || route === "/google-sign-in" ||
     route === "/forgot-password" || route === "/reset-password";
+  const showMobileNav = Capacitor.isNativePlatform() && !isAccountPage;
   return (
     <ThemeProvider
       attribute="class"
@@ -125,7 +135,7 @@ export function ClientLayout({ children }: ClientLayoutProps) {
           <CartProvider>
             <WishlistProvider>
               <StorefrontProvider>
-                <div className={`relative min-h-screen flex flex-col ${isAccountPage ? "" : "bg-background"}`}>
+                <div className={`relative min-h-screen flex flex-col ${isAccountPage ? "" : "bg-background"} ${showMobileNav ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : ""}`}>
                   {isAccountPage && <BackgroundLaddu />}
                   {!isAccountPage && <Navbar />}
                   <main className={`flex-1 container mx-auto relative z-10 ${isAccountPage ? "px-4 py-8" : "px-0 py-4 sm:px-4 sm:py-8"}`}>
@@ -142,6 +152,15 @@ export function ClientLayout({ children }: ClientLayoutProps) {
                     </nav>
                     <p>© {new Date().getFullYear()} Laddu Zabardast. All rights reserved.</p>
                   </footer>
+                  {showMobileNav && <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] shadow-md">
+                    {mobileLinks.map(({ path, label, icon: Icon }) => {
+                      const active = (route || "/") === path || (path === "/shop" && (route.startsWith("/product/") || route === "/search"));
+                      return <Link key={path} to={path} aria-current={active ? "page" : undefined}
+                        className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-primary" : "text-muted-foreground"}`}>
+                        <Icon className="h-5 w-5" aria-hidden="true" />{label}
+                      </Link>;
+                    })}
+                  </nav>}
                 </div>
                 <Toaster />
               </StorefrontProvider>

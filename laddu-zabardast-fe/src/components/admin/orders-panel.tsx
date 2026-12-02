@@ -17,9 +17,10 @@ interface Props {
   onQuery: (query: string) => void; onFilter: (filter: Filter) => void;
   onStatus: (id: string, status: string) => Promise<void>;
   onPaid: (order: Order) => void;
+  onDelete: (id: string) => void;
 }
 
-export function OrdersPanel({ orders, busy, query, filter, onQuery, onFilter, onStatus, onPaid }: Props) {
+export function OrdersPanel({ orders, busy, query, filter, onQuery, onFilter, onStatus, onPaid, onDelete }: Props) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const filtered = orders.filter(order => {
     const match = [order.id, order.shippingDetails?.name, order.shippingDetails?.email, order.email, ...order.items.map(item => item.name)].join(" ").toLowerCase().includes(query.trim().toLowerCase());
@@ -34,12 +35,12 @@ export function OrdersPanel({ orders, busy, query, filter, onQuery, onFilter, on
     <p className="text-xs text-muted-foreground">{filtered.length} of {orders.length} orders</p>
     {filtered.length === 0 ? <EmptyState title={orders.length ? "No matching orders" : "No orders yet"} description={orders.length ? "Try a different search or order filter." : "Customer orders will appear here when they check out."} /> :
       <div className="overflow-hidden rounded-xl border bg-card">
-        {filtered.map(order => order.id && <OrderRow key={order.id} order={order} busy={busy} expanded={expanded === order.id} onExpand={() => setExpanded(expanded === order.id ? null : order.id!)} onStatus={onStatus} onPaid={onPaid} />)}
+        {filtered.map(order => order.id && <OrderRow key={order.id} order={order} busy={busy} expanded={expanded === order.id} onExpand={() => setExpanded(expanded === order.id ? null : order.id!)} onStatus={onStatus} onPaid={onPaid} onDelete={onDelete} />)}
       </div>}
   </section>;
 }
 
-function OrderRow({ order, busy, expanded, onExpand, onStatus, onPaid }: { order: Order; busy: string; expanded: boolean; onExpand: () => void; onStatus: Props["onStatus"]; onPaid: Props["onPaid"] }) {
+function OrderRow({ order, busy, expanded, onExpand, onStatus, onPaid, onDelete }: Pick<Props, "busy" | "onStatus" | "onPaid" | "onDelete"> & { order: Order; expanded: boolean; onExpand: () => void }) {
   const id = order.id!;
   const current = orderStatus(order);
   const [next, setNext] = useState(current);
@@ -72,7 +73,10 @@ function OrderRow({ order, busy, expanded, onExpand, onStatus, onPaid }: { order
         <div className="min-w-0 text-sm"><h3 className="mb-2 font-semibold">Contact & payment</h3><p className="break-all">{order.shippingDetails?.email || order.email}</p><p className="mt-1">{order.shippingDetails?.phone}</p><p className="mt-2 text-muted-foreground">{order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod?.toUpperCase() || "Payment"}</p>{!isPaid(order) && current !== "cancelled" && <Button className="mt-2 h-11" variant="outline" disabled={Boolean(busy)} onClick={() => onPaid(order)}>Mark payment received</Button>}</div>
       </div>
       <OrderInstructions instructions={order.instructions} />
+      {order.deliveryFee !== undefined && <p className="text-sm">Delivery fee {formatMoney(order.deliveryFee)}{order.deliveryZone ? ` · ${order.deliveryZone}` : ""}{order.deliveryMinDays ? ` · ${order.deliveryMinDays}–${order.deliveryMaxDays} days estimated` : ""}</p>}
+      {!!order.orderDiscount && <p className="text-sm">{order.offerTitle || "Discount"} −{formatMoney(order.orderDiscount)}</p>}
       <ul className="divide-y rounded-lg bg-muted/30 px-3">{order.items.map((item, index) => <li key={item.id || item.productId || index} className="flex justify-between gap-3 py-3 text-sm"><div className="min-w-0"><p className="font-medium">{item.quantity} × {item.name}</p>{item.sweetener && <p className="text-sm text-muted-foreground">{sweetenerLabel(item.sweetener)}</p>}<BoxContents box={item.box} /></div><span className="shrink-0 tabular-nums">{formatMoney(item.price * item.quantity)}</span></li>)}</ul>
+      <Button type="button" variant="outline" className="h-11 text-destructive" disabled={Boolean(busy)} onClick={() => onDelete(id)}>Delete order</Button>
     </div>}
   </article>;
 }

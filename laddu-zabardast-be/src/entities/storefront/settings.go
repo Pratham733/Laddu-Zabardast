@@ -3,6 +3,7 @@ package storefront
 import (
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 
 	utils "github.com/Pratham733/laddu-zabardast-be/src"
@@ -16,6 +17,7 @@ import (
 )
 
 var shortcuts = []string{"bestsellers", "new", "all", "laddu", "pickle", "gifts", "custom-box"}
+var indianPIN = regexp.MustCompile("^[1-9][0-9]{5}$")
 
 type Settings struct {
 	HiddenShortcuts []string `json:"hiddenShortcuts" bson:"hiddenShortcuts"`
@@ -27,6 +29,17 @@ func RegisterRoutes(r *mux.Router) {
 	})).Methods("GET", "OPTIONS")
 	r.HandleFunc("/storefront/settings", utils.WithResponse(getSettings)).Methods("GET", "OPTIONS")
 	r.HandleFunc("/storefront/settings", user.AdminOnly(utils.WithBodyAndResponse(saveSettings))).Methods("PUT", "OPTIONS")
+	r.HandleFunc("/delivery/quote", utils.WithResponse(localDeliveryQuote)).Methods("GET", "OPTIONS")
+}
+
+func localDeliveryQuote(_ http.ResponseWriter, r *http.Request) (map[string]any, error) {
+	if !indianPIN.MatchString(r.URL.Query().Get("pin")) {
+		return nil, errors.New("enter a valid six-digit Indian PIN code")
+	}
+	return map[string]any{
+		"zone": nil, "minDays": nil, "maxDays": nil, "serviceable": true,
+		"deliveryFee": 0, "orderDiscount": 0, "offerTitle": nil, "offers": []any{},
+	}, nil
 }
 
 func getSettings(_ http.ResponseWriter, r *http.Request) (*Settings, error) {

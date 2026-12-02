@@ -10,10 +10,6 @@ type Metadata struct {
 	IssuedAt time.Time
 }
 type Shipping struct{ Name, Email, Phone, Address, Street, City, State, PostalCode, Zip, Country string }
-type Seller struct {
-	Name, Address, BankDetails, Email string
-	Phones                            []string
-}
 type Component struct {
 	Name     string
 	Quantity int
@@ -30,5 +26,7 @@ type Document struct {
 	ShippingDetails                                   Shipping
 	Items                                             []Item
 	TotalAmount                                       float64
-	Seller                                            Seller
+	Subtotal                                          float64
+	DeliveryFee                                       float64
+	OrderDiscount                                     float64
 }

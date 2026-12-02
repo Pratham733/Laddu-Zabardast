@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Heart,
   X,
-  Sparkles,
 } from "lucide-react";
 import { Button, Box, Typography, CircularProgress } from "@mui/material";
 import { Input } from "@/components/ui/input";
@@ -46,23 +45,6 @@ import { CoolMode } from "@/components/animations/CoolMode";
 import { ScrollProgress } from "@/components/layout/ScrollProgress";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Meteors } from "@/components/magicui/meteors";
-import { SparklesText } from "@/components/magicui/sparkles-text";
-
-const POPULAR_SEARCHES = [
-  "Motichoor Laddu",
-  "Besan Laddu",
-  "Mango Pickle",
-  "Gongura Pickle",
-  "Festive Gift Box",
-];
-
-const QUICK_CATEGORIES = [
-  { label: "Laddus", shortcut: "laddu", href: "/shop?category=laddu" },
-  { label: "Pickles", shortcut: "pickle", href: "/shop?category=pickle" },
-  { label: "Best Sellers", shortcut: "bestsellers", href: "/shop?collection=bestsellers" },
-  { label: "Gift Boxes", shortcut: "gifts", href: "/shop?category=gift" },
-  { label: "Create Your Box", shortcut: "custom-box", href: "/build-a-box" },
-] as const;
 
 // Animation for hover/tap on interactive elements
 const interactiveVariants = {
@@ -84,7 +66,6 @@ export function Navbar() {
   const [isSearching, setIsSearching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const searchDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -139,37 +120,31 @@ export function Navbar() {
     }
   };
 
-  // Handle input change and fetch suggestions from backend
+  useEffect(() => {
+    const query = searchQuery.trim();
+    setSuggestions([]);
+    setIsSearching(Boolean(query));
+    if (!query) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { products } = await searchProducts(query);
+        if (active) setSuggestions(products ?? []);
+      } catch {
+        if (active) setSuggestions([]);
+      } finally {
+        if (active) setIsSearching(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
+
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const query = event.target.value;
-    setSearchQuery(query);
-
-    // Clear previous debounce timer
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
-    }
-
-    if (query.trim().length > 0) {
-      setIsSearching(true);
-      // Debounce the API call by 250ms
-      searchDebounceRef.current = setTimeout(async () => {
-        try {
-          const data = await searchProducts(query.trim());
-          const results = data.products || [];
-          setSuggestions(results);
-          setIsPopoverOpen(true);
-        } catch {
-          setSuggestions([]);
-          setIsPopoverOpen(true);
-        } finally {
-          setIsSearching(false);
-        }
-      }, 250);
-    } else {
-      setSuggestions([]);
-      setIsSearching(false);
-      setIsPopoverOpen(true);
-    }
+    setSearchQuery(event.target.value);
+    setIsPopoverOpen(true);
   };
 
   // Handle clicking a suggestion
@@ -200,9 +175,6 @@ export function Navbar() {
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      if (searchDebounceRef.current) {
-        clearTimeout(searchDebounceRef.current);
-      }
     };
   }, []);
 
@@ -431,7 +403,7 @@ export function Navbar() {
                   </Box>
 
                   {/* Dropdown for options connected with curve directly from the search bar */}
-                  {isPopoverOpen && (
+                  {isPopoverOpen && searchQuery.trim() && (
                     <Box
                       sx={{
                         position: "absolute",
@@ -471,7 +443,7 @@ export function Navbar() {
                             Searching delicacies...
                           </Typography>
                         </Box>
-                      ) : searchQuery.trim().length > 0 ? (
+                      ) : (
                         /* Matched suggestions */
                         suggestions.length > 0 ? (
                           <Box
@@ -665,151 +637,6 @@ export function Navbar() {
                             </Box>
                           </Box>
                         )
-                      ) : (
-                        /* Empty query -> directly render options */
-                        <Box sx={{ py: 1.25, px: 1.5 }}>
-                          <Box
-                            sx={{
-                              px: 1,
-                              py: 0.5,
-                              fontSize: "0.6875rem",
-                              fontWeight: 600,
-                              textTransform: "uppercase",
-                              letterSpacing: "0.05em",
-                              color: "rgba(255,255,255,0.7)",
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 0.75,
-                            }}
-                          >
-                            <Sparkles size={12} /> Popular Searches
-                          </Box>
-                          <Box
-                            sx={{
-                              display: "flex",
-                              flexWrap: "wrap",
-                              gap: 0.75,
-                              py: 0.75,
-                              px: 1,
-                            }}
-                          >
-                            {POPULAR_SEARCHES.map((term) => (
-                              <Box
-                                component="button"
-                                key={term}
-                                type="button"
-                                onClick={() => handleSuggestionClick(term)}
-                                onMouseDown={(e: React.MouseEvent) =>
-                                  e.preventDefault()
-                                }
-                                sx={{
-                                  px: 1.25,
-                                  py: 0.5,
-                                  fontSize: "0.75rem",
-                                  borderRadius: "9999px",
-                                  backgroundColor: "rgba(255,255,255,0.15)",
-                                  color: "#fff",
-                                  fontWeight: 500,
-                                  cursor: "pointer",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 0.5,
-                                  border: "none",
-                                  transition: "background 0.15s ease",
-                                  "&:hover": {
-                                    backgroundColor: "rgba(255,255,255,0.25)",
-                                  },
-                                  "&:active": {
-                                    backgroundColor: "rgba(255,255,255,0.3)",
-                                  },
-                                }}
-                              >
-                                <Search
-                                  size={10}
-                                  style={{ color: "rgba(255,255,255,0.7)" }}
-                                />
-                                {term}
-                              </Box>
-                            ))}
-                          </Box>
-
-                          <Box
-                            sx={{
-                              my: 0.75,
-                              borderTop: "1px solid rgba(255,255,255,0.15)",
-                            }}
-                          />
-
-                          <Box
-                            sx={{
-                              px: 1,
-                              py: 0.5,
-                              fontSize: "0.6875rem",
-                              fontWeight: 600,
-                              textTransform: "uppercase",
-                              letterSpacing: "0.05em",
-                              color: "rgba(255,255,255,0.7)",
-                            }}
-                          >
-                            Quick Categories
-                          </Box>
-                          <Box
-                            sx={{
-                              display: "grid",
-                              gridTemplateColumns: "1fr 1fr",
-                              gap: 0.5,
-                              px: 0.5,
-                              pt: 0.5,
-                              pb: 0.5,
-                            }}
-                          >
-                            {QUICK_CATEGORIES.filter(cat => !hiddenShortcuts.includes(cat.shortcut)).map((cat) => (
-                              <Box
-                                component="button"
-                                key={cat.label}
-                                type="button"
-                                onClick={() => {
-                                  setIsPopoverOpen(false);
-                                  router.push(cat.href);
-                                }}
-                                onMouseDown={(e: React.MouseEvent) =>
-                                  e.preventDefault()
-                                }
-                                sx={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 1,
-                                  px: 1.25,
-                                  py: 0.75,
-                                  borderRadius: "8px",
-                                  fontSize: "0.75rem",
-                                  fontWeight: 500,
-                                  color: "#fff",
-                                  textAlign: "left",
-                                  background: "none",
-                                  border: "none",
-                                  cursor: "pointer",
-                                  transition: "background 0.15s ease",
-                                  "&:hover": {
-                                    backgroundColor: "rgba(255,255,255,0.15)",
-                                  },
-                                }}
-                              >
-                                <Box
-                                  component="span"
-                                  sx={{
-                                    width: 6,
-                                    height: 6,
-                                    borderRadius: "50%",
-                                    backgroundColor: "rgba(255,255,255,0.7)",
-                                    flexShrink: 0,
-                                  }}
-                                />
-                                <span>{cat.label}</span>
-                              </Box>
-                            ))}
-                          </Box>
-                        </Box>
                       )}
                     </Box>
                   )}

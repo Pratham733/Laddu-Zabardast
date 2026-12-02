@@ -45,7 +45,8 @@ func TestInvoicePDFLongOrder(t *testing.T) {
 		ord.Items = append(ord.Items, OrderItem{Name: strings.Repeat("W", 70), Quantity: 1, Price: 82})
 	}
 	pdf := generatePDFBytes(ord, invoice)
-	if !bytes.HasPrefix(pdf, []byte("%PDF-1.4")) || len(pdf) > 45_000 {
+	// Keep the long order compact while allowing for the embedded template artwork.
+	if !bytes.HasPrefix(pdf, []byte("%PDF-1.4")) || len(pdf) > 65_000 {
 		t.Fatalf("expected a compact PDF, got %d bytes", len(pdf))
 	}
 	var text bytes.Buffer
