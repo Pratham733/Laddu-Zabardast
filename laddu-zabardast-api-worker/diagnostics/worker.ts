@@ -27,8 +27,7 @@ function sampleInvoice() {
       instructions: "",
     },
     "20261128000001",
-    date,
-    { STORE_CONTACT_EMAIL: "store@example.com" }
+    date
   );
 }
 

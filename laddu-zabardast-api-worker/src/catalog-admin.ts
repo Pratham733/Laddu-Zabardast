@@ -39,11 +39,24 @@ function productPacket(id: string, body: Fields) {
   if (!name || !category || !imageUrl)
     throw new RequestError("name, category and imageUrl required");
   const prices: Record<string, number> = { jaggery: price };
-  for (const [key, val] of Object.entries(body.sweetenerPrices || {})) {
-    if (key === "jaggery") continue;
-    if (!["honey", "sugarfree"].includes(key))
-      throw new RequestError("invalid sweetener");
-    prices[key] = money(val);
+  const addOns: Record<string, number> | undefined = body.sweetenerAddOns === undefined ? undefined : {};
+  if (addOns) {
+    for (const [key, value] of Object.entries(body.sweetenerAddOns || {})) {
+      if (!["jaggery", "honey", "sugarfree"].includes(key))
+        throw new RequestError("invalid sweetener");
+      const amount = typeof value === "number" && value < 0
+        ? -money(-value) : value === 0 ? 0 : money(value);
+      addOns[key] = amount;
+      prices[key] = money((Math.round(price * 100) + Math.round(amount * 100)) / 100);
+    }
+    if (Object.hasOwn(addOns, "jaggery")) prices.standard = price;
+  } else {
+    for (const [key, val] of Object.entries(body.sweetenerPrices || {})) {
+      if (key === "jaggery") continue;
+      if (!["honey", "sugarfree"].includes(key))
+        throw new RequestError("invalid sweetener");
+      prices[key] = money(val);
+    }
   }
   const variants: Record<string, Record<string, string>> = {};
   for (const [key, val] of Object.entries(body.variantDetails || {})) {
@@ -66,6 +79,7 @@ function productPacket(id: string, body: Fields) {
     bestSeller: body.bestSeller === true,
     newArrival: body.newArrival === true,
     sweetenerPrices: category === "laddu" ? prices : undefined,
+    sweetenerAddOns: category === "laddu" ? addOns : undefined,
     foodDetails: details(body.foodDetails),
     variantDetails: variants,
   };

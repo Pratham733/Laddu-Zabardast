@@ -139,7 +139,7 @@ def prepare(args, destination):
                 orders[rid] = raw
                 group = raw["createdAt"][:7] + "/" + raw["status"]
                 totals[group] = totals.get(group,0) + cents(raw["totalAmount"])
-                db.execute("INSERT INTO orders VALUES (?,?,?,?,?)",(rid,raw["userId"],"legacy:"+rid,"legacy",pack(raw)))
+                db.execute("INSERT INTO orders (id,user_id,request_id,request_hash,packet) VALUES (?,?,?,?,?)",(rid,raw["userId"],"legacy:"+rid,"legacy",pack(raw)))
                 for job in jobs:
                     sent = date(job.get("sentAt"))
                     scheduled = date(job.get("nextAttemptAt"))

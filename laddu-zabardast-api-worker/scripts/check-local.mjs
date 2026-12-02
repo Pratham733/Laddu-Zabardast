@@ -271,7 +271,7 @@ try {
         other.token
       )
     ).status,
-    400
+    409
   );
   const photos = new FormData();
   const jpegData = jpeg.encode(
@@ -332,6 +332,54 @@ try {
     postJson("/auth/google/complete", { verifier, state, code });
   assert.equal((await complete()).status, 200);
   assert.equal((await complete()).status, 400);
+  const setRules = (path, rules, revision, headers = auth) => api.fetch(path, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ rules, revision }),
+  });
+  const zones = [
+    { prefix: "110", label: "Delhi", minDays: 2, maxDays: 4, fee: 90 },
+    { prefix: "110001", label: "Central Delhi", minDays: 1, maxDays: 2, fee: 75 },
+  ];
+  assert.equal((await setRules("/admin/delivery", zones, 0, otherHeaders)).status, 403);
+  assert.equal((await setRules("/admin/delivery", zones, 0)).status, 200);
+  assert.equal((await setRules("/admin/delivery", zones, 0)).status, 409);
+  assert.equal((await setRules("/admin/offers", [
+    { id: "free", title: "Free delivery", minimum: 2000, type: "free_delivery", active: true },
+  ], 0)).status, 200);
+  const quote = (pin, subtotal) => api.fetch(`/delivery/quote?pin=${pin}&subtotal=${subtotal}`).then(res => res.json());
+  const exact = await quote("110001", 1999.99);
+  assert.deepEqual([exact.zone, exact.minDays, exact.maxDays, exact.deliveryFee], ["Central Delhi", 1, 2, 75]);
+  assert.equal((await quote("110002", 1999.99)).deliveryFee, 90);
+  assert.equal((await quote("110001", 2000)).deliveryFee, 0);
+  assert.equal((await quote("201301", 2000)).serviceable, false);
+  const addonProduct = await postJson("/products/create", {
+    name: "Sweetener add-ons", category: "laddu", price: 1000, imageUrl: "/example.jpg",
+    sweetenerAddOns: { jaggery: 30, honey: 70 },
+  }, session);
+  assert.equal(addonProduct.status, 201, await addonProduct.clone().text());
+  const { product: addon } = await addonProduct.json();
+  assert.deepEqual(addon.sweetenerPrices, { standard: 1000, jaggery: 1030, honey: 1070 });
+  const pricedOrder = {
+    ...order, requestId: randomUUID(), totalAmount: 1145,
+    shippingDetails: { ...order.shippingDetails, postalCode: "110001" },
+    items: [{ productId: addon.id, quantity: 1, sweetener: "honey" }],
+  };
+  assert.equal((await postJson("/create-order", { ...pricedOrder, totalAmount: 1070 }, session)).status, 409);
+  const placed = await postJson("/create-order", pricedOrder, session);
+  assert.equal(placed.status, 201, await placed.clone().text());
+  const { orderId: pricedId } = await placed.json();
+  const pdfPath = "/generate-invoice?orderId=" + pricedId;
+  const archived = await api.fetch(pdfPath, { headers: auth });
+  assert.equal(archived.status, 200);
+  const archivedBytes = Buffer.from(await archived.arrayBuffer());
+  const deleteOrder = headers => api.fetch("/orders/" + pricedId, { method: "DELETE", headers });
+  assert.equal((await deleteOrder(otherHeaders)).status, 403);
+  assert.equal((await deleteOrder(auth)).status, 200);
+  assert.equal((await api.fetch("/orders/" + pricedId, { headers: auth })).status, 404);
+  assert.equal((await postJson("/create-order", pricedOrder, session)).status, 409);
+  assert.deepEqual(Buffer.from(await (await api.fetch(pdfPath, { headers: auth })).arrayBuffer()), archivedBytes);
+  console.log("Delivery rules, offers, sweetener add-ons, and order deletion passed");
   const resetCode = "synthetic-reset";
   await DB.prepare("INSERT INTO password_resets VALUES (?,?,unixepoch())")
     .bind(other.user.id, createHash("sha256").update(resetCode).digest("hex"))

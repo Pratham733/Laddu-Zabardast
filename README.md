@@ -467,7 +467,7 @@ New orders get an invoice number in `YYYYMMDDNNNNNN` format. It uses the date in
 
 In **Admin → Order History**, select the invoice month, choose the invoices or **Select all**, and download a ZIP. The tab opens to the current month in India. The invoice list and export use separate admin-only routes.
 
-Optional backend settings include `INVOICE_SELLER_NAME`, `INVOICE_SELLER_ADDRESS`, and `INVOICE_BANK_DETAILS` (one line per bank detail). Checkout currently has no GST breakdown, so the PDF uses the **Invoice** title and leaves the tax fields blank.
+New invoices use the supplied fixed seller header, banking footer, and signature artwork. Checkout records delivery fees and applied discounts. GST values are left blank because checkout has no tax breakdown. Previously archived PDFs keep their original layout.
 
 **Buy again** adds available items to the existing cart at current prices. It reports any item, sweetener, or custom box that can no longer be supplied.
 
