@@ -33,7 +33,11 @@ export default function CartPage() {
   const total = getCartTotal();
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   const unavailable = cart.some(item => item.sweetenerUnavailable);
-  const checkout = unavailable ? <Button disabled>Checkout</Button> : <Link to="/checkout" aria-label="Proceed to Checkout" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-orange-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Checkout<ArrowRight className="h-4 w-4" /></Link>;
+  const checkoutLabel = "Continue to delivery & payment";
+  const checkoutClass = "min-h-11 whitespace-normal rounded-lg bg-orange-700 px-3 text-center text-white hover:bg-orange-800";
+  const checkout = unavailable
+    ? <Button className={checkoutClass} disabled>{checkoutLabel}</Button>
+    : <Button asChild className={checkoutClass}><Link to="/checkout">{checkoutLabel}<ArrowRight aria-hidden="true" /></Link></Button>;
   return <div className="mx-auto max-w-6xl px-4 py-4 pb-28 sm:px-6 sm:py-6 lg:pb-6">
     <CheckoutJourney step={1} />
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your Shopping Cart</h1>{isInitialised && <p className="mt-2 text-sm text-muted-foreground">{count} {count === 1 ? "item" : "items"} selected</p>}</div><Button asChild variant="ghost" className="h-11"><Link to="/shop"><ArrowLeft />Continue shopping</Link></Button></header>
@@ -54,9 +58,9 @@ export default function CartPage() {
           </article>)}</div>
           <Button variant="ghost" className="mt-3 h-11 text-destructive" onClick={() => setConfirmClear(true)}><Trash2 />Clear cart</Button>
         </section>
-        <aside className="rounded-xl border bg-card p-5 lg:sticky lg:top-20" aria-label="Order summary"><h2 className="mb-4 text-lg font-semibold">Order Summary</h2><dl className="space-y-3 text-sm"><div className="flex justify-between gap-2"><dt>Subtotal</dt><dd className="tabular-nums">{formatMoney(total)}</dd></div><div className="flex justify-between gap-2"><dt>Shipping</dt><dd>Free</dd></div><div className="flex justify-between gap-2 border-t pt-4 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatMoney(total)}</dd></div></dl><p className="my-4 flex items-center gap-2 text-xs text-muted-foreground"><Truck className="h-4 w-4" />Cash on delivery is available at checkout.</p><div className="hidden lg:block [&>a]:w-full">{checkout}</div></aside>
+        <aside className="rounded-xl border bg-card p-5 lg:sticky lg:top-20" aria-label="Order summary"><h2 className="mb-4 text-lg font-semibold">Order Summary</h2><dl className="space-y-3 text-sm"><div className="flex justify-between gap-2"><dt>Subtotal</dt><dd className="tabular-nums">{formatMoney(total)}</dd></div><div className="flex justify-between gap-2"><dt>Delivery</dt><dd>Calculated at checkout</dd></div></dl><p className="my-4 flex items-center gap-2 text-xs text-muted-foreground"><Truck className="h-4 w-4" />Cash on delivery is available at checkout.</p><div className="hidden lg:grid">{checkout}</div></aside>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur lg:hidden"><div className="min-w-0"><p className="text-xs text-muted-foreground">Total</p><p className="text-lg font-bold tabular-nums">{formatMoney(total)}</p></div>{checkout}</div>
+      <div className="fixed inset-x-0 bottom-[var(--mobile-nav-height,0px)] z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-t bg-background px-4 py-3 lg:hidden"><div><p className="text-xs text-muted-foreground">Subtotal</p><p className="text-lg font-bold tabular-nums">{formatMoney(total)}</p></div><div className="grid justify-self-end">{checkout}</div></div>
     </>}
     <Dialog open={confirmClear} onOpenChange={setConfirmClear}><DialogContent className="w-[calc(100%_-_2rem)] rounded-2xl"><DialogHeader><DialogTitle>Clear your cart?</DialogTitle><DialogDescription>All selected products and custom boxes will be removed from your cart.</DialogDescription></DialogHeader><div className="flex justify-end gap-2"><Button variant="outline" className="h-11" onClick={() => setConfirmClear(false)}>Keep shopping</Button><Button className="h-11 bg-orange-700 text-white hover:bg-orange-800" onClick={() => { clearCart();setConfirmClear(false); }}>Clear cart</Button></div></DialogContent></Dialog>
   </div>;

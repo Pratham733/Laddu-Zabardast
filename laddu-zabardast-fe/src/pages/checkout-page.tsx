@@ -116,7 +116,8 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "cod">("cod");
 
   useEffect(() => {
-    setIsClient(true); // Ensure this runs only on the client
+    window.scrollTo(0, 0);
+    setIsClient(true);
   }, []);
 
   useEffect(() => {
@@ -333,7 +334,7 @@ export default function CheckoutPage() {
     <Container className="px-4 py-6 md:px-6 md:py-12">
       <CheckoutJourney step={2} />
       <h1 className="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8 text-foreground">
-        Checkout
+        Delivery &amp; payment
       </h1>
       <Box className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-8">
         <Box className="min-w-0 lg:col-start-3 lg:row-start-1">

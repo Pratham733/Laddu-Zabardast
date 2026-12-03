@@ -122,6 +122,7 @@ export function ClientLayout({ children }: ClientLayoutProps) {
   const route = pathname.replace(/\/+$/, "");
   const isAccountPage = route === "/login" || route === "/signup" || route === "/google-sign-in" ||
     route === "/forgot-password" || route === "/reset-password";
+  const hasCheckoutBar = route === "/cart" || route === "/checkout";
   const showMobileNav = Capacitor.isNativePlatform() && !isAccountPage;
   return (
     <ThemeProvider
@@ -138,7 +139,7 @@ export function ClientLayout({ children }: ClientLayoutProps) {
                 <div className={`relative min-h-screen flex flex-col ${isAccountPage ? "" : "bg-background"} ${showMobileNav ? "[--mobile-nav-height:calc(4rem+1px+env(safe-area-inset-bottom))] pb-[var(--mobile-nav-height)]" : ""}`}>
                   {isAccountPage && <BackgroundLaddu />}
                   {!isAccountPage && <Navbar />}
-                  <main className={`flex-1 container mx-auto relative z-10 ${isAccountPage ? "px-4 py-8" : "px-0 py-4 sm:px-4 sm:py-8"}`}>
+                  <main className={`flex-1 container mx-auto relative ${hasCheckoutBar ? "z-20" : "z-10"} ${isAccountPage ? "px-4 py-8" : "px-0 py-4 sm:px-4 sm:py-8"}`}>
                     {children}
                   </main>
                   <footer id="store-contact" className="relative z-10 mt-auto scroll-mt-20 px-4 py-4 text-center text-sm text-muted-foreground">
