@@ -51,11 +51,16 @@ function productPacket(id: string, body: Fields) {
     }
     if (Object.hasOwn(addOns, "jaggery")) prices.standard = price;
   } else {
-    for (const [key, val] of Object.entries(body.sweetenerPrices || {})) {
-      if (key === "jaggery") continue;
-      if (!["honey", "sugarfree"].includes(key))
+    const submittedPrices = body.sweetenerPrices || {};
+    const hasBaseOption = Object.hasOwn(submittedPrices, "standard");
+    for (const [key, val] of Object.entries(submittedPrices)) {
+      if (!hasBaseOption && key === "jaggery") continue;
+      if (!["standard", "jaggery", "honey", "sugarfree"].includes(key))
         throw new RequestError("invalid sweetener");
-      prices[key] = money(val);
+      const variantPrice = money(val);
+      if (key === "standard" && variantPrice !== price)
+        throw new RequestError("The Standard option must match the product’s base price");
+      prices[key] = variantPrice;
     }
   }
   const variants: Record<string, Record<string, string>> = {};

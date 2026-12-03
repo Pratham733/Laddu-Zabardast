@@ -53,7 +53,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { InteractiveHoverButton } from "@/components/magicui/interactive-hover-button";
+import { Button as SubmitButton } from "@/components/ui/button-new";
 import { addressSchema, formSchema, ORDER_INSTRUCTIONS_LIMIT, type FormSchema } from "@/schema";
 
 // Extend JSX.IntrinsicElements
@@ -187,6 +187,10 @@ export default function CheckoutPage() {
   const deliveryAmount = quote?.serviceable
     ? quote.deliveryFee ? `₹${quote.deliveryFee.toFixed(2)}` : "Free"
     : estimate.loading ? "Checking…" : quote || estimate.failed ? "Unavailable" : "Enter PIN code";
+  const deliveryStatus = estimate.loading ? "Checking delivery…"
+    : quote && !quote.serviceable ? "Delivery is unavailable for this PIN code."
+    : !quote ? "Enter a six-digit PIN code to check delivery." : "";
+  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !quote?.serviceable;
 
   // Update default values if user loads after form init
   useEffect(() => {
@@ -393,7 +397,7 @@ export default function CheckoutPage() {
               <Form {...form}>
                 <form
                   onSubmit={form.handleSubmit(onSubmit)}
-                  className="space-y-4 sm:space-y-6"
+                  className="space-y-4 pb-28 sm:space-y-6 lg:pb-0"
                 >
                   <Box className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                     <FormField
@@ -678,10 +682,10 @@ export default function CheckoutPage() {
                   </FormItem>
 
                   {/* QR Code Payment Section - Conditional */}
-                  {paymentMethod === "upi" && upiQrUrl && (
+                  {paymentMethod === "upi" && upiQrUrl && quote?.serviceable && (
                     <Column className="my-6 p-6 border rounded-md bg-card items-center shadow-sm transition-all duration-300 ease-in-out">
                       <CardTitle className="text-xl mb-4 text-center">
-                        Scan to Pay with UPI
+                        Pay {displayedTotal} with UPI
                       </CardTitle>
                       <Box className="mb-4 p-2 border rounded-md inline-block bg-background">
                         <Image
@@ -699,23 +703,16 @@ export default function CheckoutPage() {
                     </Column>
                   )}
 
-                  {submitError && <p role="alert" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive">{submitError}</p>}
-                  <InteractiveHoverButton
-                    type="submit"
-                    className="w-full mt-4 sm:mt-6 text-base sm:text-lg py-3 sm:py-4"
-                    disabled={isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !quote?.serviceable}
-                  >
-                    {isProcessing ? (
-                      <>
-                        <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />{" "}
-                        Confirming Order...
-                      </>
-                    ) : !quote?.serviceable ? "Place Order" : paymentMethod === "upi" ? (
-                      `I have made the UPI payment - ₹${total.toFixed(2)}`
-                    ) : (
-                      `Place Order (Cash on Delivery) - ₹${total.toFixed(2)}`
-                    )}
-                  </InteractiveHoverButton>
+                  <div className="fixed inset-x-0 bottom-[var(--mobile-nav-height,0px)] z-30 mx-auto space-y-2 border-t bg-background px-4 pb-3 pt-2 lg:static lg:border-0 lg:px-0 lg:pb-0">
+                    {submitError && <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 p-2 text-sm text-destructive">{submitError}</p>}
+                    {estimate.failed ? <p role="status" className="text-center text-sm text-muted-foreground">
+                      Couldn’t check delivery. <button type="button" className="underline" onClick={estimate.retry}>Retry delivery check</button>
+                    </p> : deliveryStatus && <p role="status" className="text-center text-sm text-muted-foreground">{deliveryStatus}</p>}
+                    <SubmitButton type="submit" className="min-h-12 w-full whitespace-normal text-base" disabled={orderDisabled}>
+                      {isProcessing ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Placing order…</>
+                        : `${paymentMethod === "upi" ? "Confirm UPI payment" : "Place order"}${quote?.serviceable ? ` · ${displayedTotal}` : ""}`}
+                    </SubmitButton>
+                  </div>
                 </form>
               </Form>
             </CardContent>

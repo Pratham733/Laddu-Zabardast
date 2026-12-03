@@ -360,6 +360,12 @@ try {
   assert.equal(addonProduct.status, 201, await addonProduct.clone().text());
   const { product: addon } = await addonProduct.json();
   assert.deepEqual(addon.sweetenerPrices, { standard: 1000, jaggery: 1030, honey: 1070 });
+  const absolutePrices = await postJson("/products/create", {
+    name: "Sweeteners with full prices", category: "laddu", price: 1000, imageUrl: "/example.jpg",
+    sweetenerPrices: { standard: 1000, jaggery: 1030, honey: 1070 },
+  }, session);
+  assert.equal(absolutePrices.status, 201, await absolutePrices.clone().text());
+  assert.deepEqual((await absolutePrices.json()).product.sweetenerPrices, addon.sweetenerPrices);
   const pricedOrder = {
     ...order, requestId: randomUUID(), totalAmount: 1145,
     shippingDetails: { ...order.shippingDetails, postalCode: "110001" },
