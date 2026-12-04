@@ -92,13 +92,14 @@ export default function CheckoutPage() {
   const params = useSearchParams();
   const buyNow = params.get("buyNow")?.trim() || "";
   const initialSweetener = params.get("sweetener");
+  const initialPack = params.get("pack");
   const [directOrder, setDirectOrder] = useState<{ id: string; item?: CartItem }>();
   const directReady = directOrder?.id === buyNow;
   const orderItems = buyNow
     ? (directReady && directOrder.item ? [directOrder.item] : [])
     : cart;
   const subtotal = orderItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
-  const unavailable = orderItems.some(item => item.sweetenerUnavailable);
+  const unavailable = orderItems.some(item => item.packUnavailable || item.sweetenerUnavailable);
   const checkoutReady = buyNow ? directReady : isInitialised;
   const { user } = useAuth();
   const router = useRouter();
@@ -127,14 +128,15 @@ export default function CheckoutPage() {
       .then(({ product }) => {
         if (!active) return;
         const choice = sweetenerOptions(product).find(entry => entry.value === initialSweetener)?.value;
-        const item = product.id && product.available !== false && product.price > 0
-          ? priceProductLine({ ...product, id: product.id }, 1, choice)
+        const pack = product.packSizes?.find(size => size.id === initialPack);
+        const item = product.id && product.available !== false && product.price > 0 && (!initialPack || pack)
+          ? priceProductLine({ ...product, id: product.id }, 1, choice, pack)
           : undefined;
         setDirectOrder({ id: buyNow, item });
       })
       .catch(() => { if (active) setDirectOrder({ id: buyNow }); });
     return () => { active = false; };
-  }, [buyNow, initialSweetener]);
+  }, [buyNow, initialSweetener, initialPack]);
 
   useEffect(() => {
     if (!buyNow && isClient && isInitialised && cart.length === 0 && !isProcessing) {
@@ -353,14 +355,14 @@ export default function CheckoutPage() {
                     <span className="shrink-0 tabular-nums">{formatMoney(item.price * item.quantity)}</span>
                   </Row>
                   {!item.box && <SweetenerSelect product={item} value={item.sweetener} unavailable={item.sweetenerUnavailable}
-                    disabled={isProcessing} onChange={choice => {
+                    disabled={isProcessing || item.packUnavailable} onChange={choice => {
                       setSubmitError("");
                       if (buyNow) setDirectOrder({ id: buyNow, item: priceProductLine(item, item.quantity, choice) });
                       else updateSweetener(item.id, choice);
                     }} />}
                 </div>
               ))}
-              {unavailable && <p role="alert" className="pt-3 text-sm text-destructive">Choose an available sweetener or remove the item from your cart.</p>}
+              {unavailable && <p role="alert" className="pt-3 text-sm text-destructive">Choose an available sweetener or remove the unavailable item from your cart.</p>}
               {orderItems.length === 0 && (
                 <p className="text-muted-foreground text-center py-4">
                   Your cart is empty.

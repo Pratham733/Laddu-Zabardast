@@ -1,6 +1,7 @@
 export const SWEETENERS = { standard: "Standard", jaggery: "Jaggery", sugarfree: "Sugar-free", honey: "Honey" } as const;
 export type Sweetener = keyof typeof SWEETENERS;
 export type SweetenerPrices = Partial<Record<Sweetener, number>>;
+export interface PackSize { id: string; label: string; price: number }
 export interface FoodDetails {
   ingredients?: string;
   allergens?: string;
@@ -32,5 +33,7 @@ export interface Product {
   category: 'laddu' | 'pickle' | 'gift';
   aiHint?: string;
   weight?: string;
+  packSizes?: PackSize[];
+  invoiceTax?: { hsn: string; gstRate: number } | null;
   available?: boolean;  
 }
