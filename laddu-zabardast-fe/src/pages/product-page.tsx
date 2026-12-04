@@ -145,6 +145,7 @@ export default function Page({ params }: PageProps) {
   const { productId } = params;
   const [product, setProduct] = useState<Product | null>(null);
   const [sweetener, setSweetener] = useState<Sweetener>();
+  const [packId, setPackId] = useState("");
   const [productLoading, setProductLoading] = useState(true);
   const navigate = useNavigate();
   const { addToCart, isInitialised: cartReady } = useCart();
@@ -157,6 +158,7 @@ export default function Page({ params }: PageProps) {
     setProductLoading(true);
     setProduct(null);
     setSweetener(undefined);
+    setPackId("");
     getProductById(productId)
       .then(({ product }) => { if (active) setProduct(product); })
       .catch((error) => { if (active) console.error("Could not load product:", error); })
@@ -194,6 +196,8 @@ export default function Page({ params }: PageProps) {
 
   const options = sweetenerOptions(product);
   const option = options.find(entry => entry.value === sweetener) ?? options[0];
+  const pack = product.packSizes?.find(size => size.id === packId);
+  const price = pack ? (Math.round(pack.price * 100) + Math.round((option?.addOn ?? 0) * 100)) / 100 : option?.price ?? product.price;
   const available = product.available !== false;
   const saved = wishlist.some((item) => item.id === product.id);
   return (
@@ -210,27 +214,35 @@ export default function Page({ params }: PageProps) {
         </Box>
         <Column className="min-w-0 break-words">
           <h1 className="text-3xl font-bold mb-4">{product.name}</h1>
-          <p className="text-xl mb-4">₹{(option?.price ?? product.price).toFixed(2)}</p>
+          <p className="text-xl mb-4">₹{price.toFixed(2)}</p>
           <p className="mb-2 text-sm text-muted-foreground">
             {product.category === "laddu" ? "Laddus" : product.category === "pickle" ? "Pickles" : "Gift boxes"}
-            {product.weight && ` · ${product.weight}`}
+            {(pack?.label || product.weight) && ` · ${pack?.label || product.weight}`}
           </p>
           <p className="mb-4 text-sm font-medium" role="status">{available ? "In stock" : "Out of stock"}</p>
           <Box className="prose max-w-none mb-6">
             <h2 className="mb-2 font-semibold">Description</h2>
             <p className="whitespace-pre-wrap">{product.description || "No description available."}</p>
           </Box>
+          {!!product.packSizes?.length && <label className="mb-4 block min-w-0 max-w-xs text-sm font-medium">
+            Size
+            <select className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2"
+              value={pack?.id ?? ""} onChange={event => setPackId(event.target.value)}>
+              <option value="">{product.weight || "Standard size"}</option>
+              {product.packSizes.map(size => <option key={size.id} value={size.id}>{size.label}</option>)}
+            </select>
+          </label>}
           {product.category === "laddu" && <div className="mb-4"><SweetenerSelect product={product} value={option?.value} onChange={setSweetener} disabled={!available} /></div>}
           <ProductFoodDetails product={product} sweetener={option?.value} />
-          <ProductDeliveryCheck price={option?.price ?? product.price} />
+          <ProductDeliveryCheck price={price} />
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Button type="button" className={primaryAction} disabled={!available || !product.id}
-              onClick={() => navigate(`/checkout?${new URLSearchParams({ buyNow: productId, ...(option ? { sweetener: option.value } : {}) })}`)}>
+              onClick={() => navigate(`/checkout?${new URLSearchParams({ buyNow: productId, ...(option ? { sweetener: option.value } : {}), ...(pack ? { pack: pack.id } : {}) })}`)}>
               Buy Now
             </Button>
             <Button type="button" variant="outline" className={productAction} disabled={!available || !product.id || !cartReady}
               onClick={() => {
-                addToCart(product, option?.value);
+                addToCart(product, option?.value, pack);
                 toast({ title: `${product.name} added to cart` });
               }}>
               Add to Cart

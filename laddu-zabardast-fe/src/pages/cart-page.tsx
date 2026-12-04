@@ -32,7 +32,7 @@ export default function CartPage() {
   const [retrying, setRetrying] = useState(false);
   const total = getCartTotal();
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const unavailable = cart.some(item => item.sweetenerUnavailable);
+  const unavailable = cart.some(item => item.packUnavailable || item.sweetenerUnavailable);
   const checkoutLabel = "Continue to delivery & payment";
   const checkoutClass = "min-h-11 whitespace-normal rounded-lg bg-orange-700 px-3 text-center text-white hover:bg-orange-800";
   const checkout = unavailable
@@ -42,7 +42,7 @@ export default function CartPage() {
     <CheckoutJourney step={1} />
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your Shopping Cart</h1>{isInitialised && <p className="mt-2 text-sm text-muted-foreground">{count} {count === 1 ? "item" : "items"} selected</p>}</div><Button asChild variant="ghost" className="h-11"><Link to="/shop"><ArrowLeft />Continue shopping</Link></Button></header>
     {loadError ? <ErrorState message={loadError} onRetry={retryLoad} /> : !isInitialised ? <LoadingState label="Loading your cart…" /> : cart.length === 0 ? <EmptyState title="Your Cart is Empty" description="Pick a favourite from the collection or create a laddu box of your own." href="/shop" action="Start shopping" /> : <>
-      {unavailable && <p role="alert" className="mb-4 rounded-lg border p-3 text-sm text-destructive">Choose an available sweetener or remove the affected product to continue.</p>}
+      {unavailable && <p role="alert" className="mb-4 rounded-lg border p-3 text-sm text-destructive">Choose an available sweetener or remove the unavailable item to continue.</p>}
       {saveError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-500/5 p-4 text-sm"><p>{saveError}</p><Button variant="outline" className="h-11" disabled={retrying} onClick={() => { setRetrying(true);void syncCart().catch(() => {}).finally(() => setRetrying(false)); }}>{retrying ? "Saving…" : "Retry saving"}</Button></div>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-label="Cart items" className="min-w-0">
@@ -54,7 +54,8 @@ export default function CartPage() {
             </div>
             <div className="mt-4 flex items-center justify-between gap-3"><QuantityControl name={item.name} quantity={item.quantity} onChange={value => updateQuantity(item.id, value)} /><p className="font-semibold tabular-nums">{formatMoney(item.price * item.quantity)}</p></div>
             {!item.box && <div className="mt-3"><SweetenerSelect product={item} value={item.sweetener}
-              unavailable={item.sweetenerUnavailable} onChange={choice => updateSweetener(item.id, choice)} /></div>}
+              unavailable={item.sweetenerUnavailable} disabled={item.packUnavailable} onChange={choice => updateSweetener(item.id, choice)} /></div>}
+            {item.packUnavailable && <p className="mt-2 text-sm text-destructive">This size is no longer available.</p>}
           </article>)}</div>
           <Button variant="ghost" className="mt-3 h-11 text-destructive" onClick={() => setConfirmClear(true)}><Trash2 />Clear cart</Button>
         </section>

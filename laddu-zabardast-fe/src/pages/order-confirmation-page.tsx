@@ -1,7 +1,6 @@
 import { OrderInstructions } from "@/components/order-instructions";
 import Link from "next/link";
 import { saveInvoice } from "@/mobile/invoice";
-import { Capacitor } from "@capacitor/core";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@mui/material";
 import { Check, Download, FileText } from "lucide-react";
@@ -177,7 +176,7 @@ export default function OrderConfirmationPage() {
               disabled={downloadLoading}
               onClick={downloadInvoice}
             >
-              {downloadLoading ? "Preparing invoice…" : Capacitor.isNativePlatform() ? "Save or share invoice" : "Download invoice"}
+              {downloadLoading ? "Preparing invoice…" : "Download invoice"}
             </Button>
           )}
           <StorefrontButton asChild variant="outline" className="rounded-full px-6">
