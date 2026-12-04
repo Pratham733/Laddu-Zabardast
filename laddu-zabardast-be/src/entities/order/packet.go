@@ -5,17 +5,20 @@ import (
 
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 )
 
 type OrderItemPacket struct {
-	Sweetener product.Sweetener `json:"sweetener,omitempty"`
-	Box       *box.Selection    `json:"box,omitempty"`
-	ID        string            `json:"id,omitempty"`
-	ProductID string            `json:"productId,omitempty"`
-	Name      string            `json:"name"`
-	Quantity  int               `json:"quantity"`
-	Price     float64           `json:"price"`
-	ImageUrl  string            `json:"imageUrl,omitempty"`
+	InvoiceTax *invoicetax.Classification `json:"invoiceTax,omitempty"`
+	PackID     string                     `json:"packId,omitempty"`
+	Sweetener  product.Sweetener          `json:"sweetener,omitempty"`
+	Box        *box.Selection             `json:"box,omitempty"`
+	ID         string                     `json:"id,omitempty"`
+	ProductID  string                     `json:"productId,omitempty"`
+	Name       string                     `json:"name"`
+	Quantity   int                        `json:"quantity"`
+	Price      float64                    `json:"price"`
+	ImageUrl   string                     `json:"imageUrl,omitempty"`
 }
 
 type ShippingDetailsPacket struct {
@@ -122,27 +125,31 @@ type CreateOrderResponsePacket struct {
 
 func OrderItemModelToPacket(item OrderItem) OrderItemPacket {
 	return OrderItemPacket{
-		Sweetener: item.Sweetener,
-		ID:        item.ID,
-		ProductID: item.ProductID,
-		Name:      item.Name,
-		Quantity:  item.Quantity,
-		Price:     item.Price,
-		Box:       item.Box,
-		ImageUrl:  item.ImageUrl,
+		Sweetener:  item.Sweetener,
+		PackID:     item.PackID,
+		InvoiceTax: item.InvoiceTax,
+		ID:         item.ID,
+		ProductID:  item.ProductID,
+		Name:       item.Name,
+		Quantity:   item.Quantity,
+		Price:      item.Price,
+		Box:        item.Box,
+		ImageUrl:   item.ImageUrl,
 	}
 }
 
 func OrderItemPacketToModel(p OrderItemPacket) OrderItem {
 	return OrderItem{
-		Sweetener: p.Sweetener,
-		ID:        p.ID,
-		ProductID: p.ProductID,
-		Name:      p.Name,
-		Quantity:  p.Quantity,
-		Price:     p.Price,
-		Box:       p.Box,
-		ImageUrl:  p.ImageUrl,
+		Sweetener:  p.Sweetener,
+		PackID:     p.PackID,
+		InvoiceTax: p.InvoiceTax,
+		ID:         p.ID,
+		ProductID:  p.ProductID,
+		Name:       p.Name,
+		Quantity:   p.Quantity,
+		Price:      p.Price,
+		Box:        p.Box,
+		ImageUrl:   p.ImageUrl,
 	}
 }
 

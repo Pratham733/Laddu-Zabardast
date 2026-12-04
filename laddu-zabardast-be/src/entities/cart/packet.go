@@ -7,6 +7,8 @@ import (
 
 // CartItemPacket represents a cart line item in API request and response bodies.
 type CartItemPacket struct {
+	PackID               string                        `json:"packId,omitempty"`
+	PackUnavailable      bool                          `json:"packUnavailable,omitempty"`
 	SweetenerPrices      map[product.Sweetener]float64 `json:"sweetenerPrices,omitempty"`
 	SweetenerUnavailable bool                          `json:"sweetenerUnavailable,omitempty"`
 	Sweetener            product.Sweetener             `json:"sweetener,omitempty"`
@@ -45,6 +47,8 @@ func CartItemModelToPacket(item CartItem) CartItemPacket {
 		SweetenerPrices:      item.SweetenerPrices,
 		SweetenerUnavailable: item.SweetenerUnavailable,
 		ID:                   item.ID,
+		PackID:               item.PackID,
+		PackUnavailable:      item.PackUnavailable,
 		ProductID:            item.ProductID,
 		Name:                 item.Name,
 		Description:          item.Description,
@@ -60,6 +64,7 @@ func CartItemPacketToModel(p CartItemPacket) CartItem {
 	return CartItem{
 		Sweetener:   p.Sweetener,
 		ID:          p.ID,
+		PackID:      p.PackID,
 		ProductID:   p.ProductID,
 		Name:        p.Name,
 		Description: p.Description,

@@ -7,6 +7,8 @@ import (
 
 // CartItem represents an item stored in a user's cart in MongoDB.
 type CartItem struct {
+	PackID               string                        `bson:"packId,omitempty" json:"packId,omitempty"`
+	PackUnavailable      bool                          `bson:"-" json:"packUnavailable,omitempty"`
 	SweetenerPrices      map[product.Sweetener]float64 `bson:"-" json:"sweetenerPrices,omitempty"`
 	SweetenerUnavailable bool                          `bson:"-" json:"sweetenerUnavailable,omitempty"`
 	Sweetener            product.Sweetener             `bson:"sweetener,omitempty" json:"sweetener,omitempty"`

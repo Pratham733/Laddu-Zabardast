@@ -14,6 +14,7 @@ import (
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/user"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -257,6 +258,9 @@ func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, floa
 	var totalCents float64
 	for _, item := range items {
 		if item.Box != nil {
+			if item.PackID != "" {
+				return nil, 0, fmt.Errorf("invalid custom box line")
+			}
 			custom, err := box.Price(*item.Box, catalog)
 			if err != nil {
 				return nil, 0, err
@@ -264,7 +268,7 @@ func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, floa
 			totalCents += math.Round(custom.Price*100) * float64(item.Quantity)
 			priced = append(priced, OrderItem{
 				ID: custom.ID, Name: custom.Selection.Name(), Quantity: item.Quantity,
-				Price: custom.Price, Box: &custom.Selection,
+				Price: custom.Price, Box: &custom.Selection, InvoiceTax: invoicetax.CustomBox(),
 			})
 			continue
 		}
@@ -274,6 +278,10 @@ func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, floa
 		if !ok {
 			return nil, 0, fmt.Errorf("product %s is unavailable", id)
 		}
+		p, err := p.WithPackSize(item.PackID)
+		if err != nil {
+			return nil, 0, err
+		}
 		choice, price, err := p.UnitPrice(item.Sweetener)
 		if err != nil {
 			return nil, 0, err
@@ -281,8 +289,8 @@ func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, floa
 		cents := math.Round(price * 100)
 		totalCents += cents * float64(item.Quantity)
 		priced = append(priced, OrderItem{
-			ID: product.LineID(p.ID, choice), ProductID: p.ID, Name: p.Name, Sweetener: choice,
-			Price: cents / 100, Quantity: item.Quantity, ImageUrl: p.ImageUrl,
+			ID: product.PackLineID(p.ID, item.PackID, choice), ProductID: p.ID, PackID: item.PackID, Name: p.Name, Sweetener: choice,
+			Price: cents / 100, Quantity: item.Quantity, ImageUrl: p.ImageUrl, InvoiceTax: p.InvoiceTax,
 		})
 	}
 	return priced, totalCents / 100, nil
