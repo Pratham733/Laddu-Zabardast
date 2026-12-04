@@ -126,7 +126,9 @@ export function ProductCard({ product }: ProductCardProps) {
           </p>
         </CardContent>
         <CardFooter className="p-3 pt-0 sm:p-4 sm:pt-0">
-          <Button
+          {canPurchase && product.id && !!product.packSizes?.length ? <Button asChild className="h-11 w-full rounded-lg bg-orange-600 px-2 text-sm font-semibold text-white shadow-none hover:bg-orange-700">
+            <Link to={`/product/${encodeURIComponent(product.id)}`}>Choose size</Link>
+          </Button> : <Button
             type="button"
             disabled={!canPurchase || !cartReady}
             aria-label={`Add to cart: ${product.name}`}
@@ -135,7 +137,7 @@ export function ProductCard({ product }: ProductCardProps) {
           >
             {canPurchase && <ShoppingCart className="h-4 w-4" />}
             <span>{canPurchase ? "Add" : "Unavailable"}</span>
-          </Button>
+          </Button>}
         </CardFooter>
       </Card>
     </article>

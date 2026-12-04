@@ -25,6 +25,7 @@ const (
 type invoiceLayout struct {
 	invoice Metadata
 	order   Document
+	tax     invoiceTax
 	pages   []*bytes.Buffer
 	page    *bytes.Buffer
 	y       int
@@ -123,13 +124,20 @@ func (d *invoiceLayout) startPage() {
 	if len(d.pages) > 1 {
 		fmt.Fprint(d.page, "Q\n")
 	}
-	rows := nonEmpty(
+	place := strings.TrimSpace(d.order.ShippingDetails.State)
+	if name := stateNames[d.tax.state]; name != "" {
+		place = d.tax.state + " - " + name
+		if d.tax.state != sellerStateCode {
+			place += " (Inter-State)"
+		}
+	}
+	rows := wrapBlock(nonEmpty(
 		"Invoice No.: "+d.invoice.Number,
 		"Invoice Date: "+d.invoice.IssuedAt.In(invoiceZone).Format("02-Jan-2006"),
-		"Place of Supply: "+strings.TrimSpace(d.order.ShippingDetails.State),
+		"Place of Supply: "+place,
 		"Reverse Charge: No",
 		"Transport Mode: Road / Courier",
-	)
+	), 8, 225)
 	for i, detail := range rows {
 		textAt(d.page, 344, 706-i*11, 8, "F1", ink, detail)
 	}
@@ -159,6 +167,9 @@ func (d *invoiceLayout) orderDetails() {
 	}
 	address := strings.Join(nonEmpty(addr, shipping.City, shipping.State, postal, shipping.Country), ", ")
 	lines := wrapBlock(nonEmpty(shipping.Name, address, shipping.Email, shipping.Phone), 8, 219)
+	if d.tax.state != "" {
+		lines = append(lines, wrapInvoiceText("State / Code: "+stateNames[d.tax.state]+" / "+d.tax.state, 8, 219)...)
+	}
 	first := true
 	for len(lines) != 0 || first {
 		top := 617
@@ -230,7 +241,14 @@ func (d *invoiceLayout) itemHeader() {
 	d.y -= invoiceItemHeader
 	rect(d.page, leftEdge, d.y, rightEdge-leftEdge, invoiceItemHeader, gray)
 	itemGrid(d.page, d.y, top)
-	for i, title := range []string{"S.N.", "Description of Goods / Services", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable Value", "IGST", "Total"} {
+	taxColumn := "IGST"
+	if d.tax.state == sellerStateCode {
+		taxColumn = "GST"
+	}
+	if d.tax.known && d.tax.uniform && !d.tax.missing {
+		taxColumn += " (" + rateLabel(d.tax.rate) + ")"
+	}
+	for i, title := range []string{"S.N.", "Description of Goods / Services", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable Value", taxColumn, "Total"} {
 		textAt(d.page, float64(itemEdges[i]+5), top-16, 8, "F2", ink, title)
 	}
 	rect(d.page, leftEdge, top-4, rightEdge-leftEdge, 4, ink)
@@ -240,11 +258,15 @@ func (d *invoiceLayout) itemHeader() {
 }
 
 func (d *invoiceLayout) item(index int, item Item) {
+	tax := d.tax.lines[index-1]
 	title := strings.TrimSpace(item.Name)
 	if title == "" {
 		title = "Item"
 	}
 	details := nonEmpty(title, item.SweetenerLabel)
+	if tax.classified && (!d.tax.uniform || d.tax.missing) {
+		details = append(details, "GST rate: "+rateLabel(tax.rate))
+	}
 	if item.Box != nil {
 		for _, laddu := range item.Box.Items {
 			details = append(details, fmt.Sprintf("%d x %s per box", laddu.Quantity, laddu.Name))
@@ -276,7 +298,14 @@ func (d *invoiceLayout) item(index int, item Item) {
 			textAt(d.page, float64(itemEdges[1]+5), d.y-16-i*leading, 9, "F1", ink, detail)
 		}
 		if first {
-			values := [...]string{fmt.Sprint(index), "-", fmt.Sprint(item.Quantity), unit, invoiceMoney(item.Price), "-", "-", invoiceMoney(float64(item.Quantity) * item.Price)}
+			hsn, taxable, amount := "-", "-", "-"
+			if item.InvoiceTax.Valid() {
+				hsn = item.InvoiceTax.HSN
+			}
+			if tax.classified {
+				taxable, amount = paiseLabel(tax.net), paiseLabel(tax.tax)
+			}
+			values := [...]string{fmt.Sprint(index), hsn, fmt.Sprint(item.Quantity), unit, paiseLabel(tax.unitNet), taxable, amount, paiseLabel(tax.gross)}
 			for i, column := range []int{0, 2, 3, 4, 5, 6, 7, 8} {
 				value := values[i]
 				x := float64(itemEdges[column+1]-5) - textWidth(value, 8)
@@ -363,16 +392,41 @@ func (d *invoiceLayout) totals(ord Document) {
 	if subtotal == 0 {
 		subtotal = ord.TotalAmount
 	}
-	rows := []struct{ label, value string }{{"Items subtotal", invoiceMoney(subtotal)}}
+	type totalRow struct{ label, value string }
+	var rows []totalRow
+	if !d.tax.known || ord.DeliveryFee != 0 || ord.OrderDiscount != 0 {
+		rows = append(rows, totalRow{"Items subtotal", invoiceMoney(subtotal)})
+	}
 	if ord.DeliveryFee != 0 {
-		rows = append(rows, struct{ label, value string }{"Delivery charge", invoiceMoney(ord.DeliveryFee)})
+		rows = append(rows, totalRow{"Delivery charge (included in item totals)", invoiceMoney(ord.DeliveryFee)})
 	}
 	if ord.OrderDiscount != 0 {
-		rows = append(rows, struct{ label, value string }{"Offer discount", invoiceMoney(-ord.OrderDiscount)})
+		rows = append(rows, totalRow{"Offer discount (included in item totals)", invoiceMoney(-ord.OrderDiscount)})
 	}
-	rows = append(rows, []struct{ label, value string }{
-		{"Integrated GST (IGST)", "-"}, {"Central GST (CGST)", "-"},
-		{"State GST (SGST)", "-"}, {"Round Off", "0.00"},
+	if d.tax.known {
+		rows = append(rows, totalRow{"Total taxable amount", paiseLabel(d.tax.net)})
+	}
+	if d.tax.missing {
+		rows = append(rows, totalRow{"Amount pending GST details", paiseLabel(d.tax.unclassified)})
+	}
+	label := func(name string, rate float64, applies bool) string {
+		if d.tax.known && d.tax.uniform && applies {
+			return name + " @ " + rateLabel(rate)
+		}
+		return name
+	}
+	value := func(amount int64) string {
+		if d.tax.known {
+			return paiseLabel(amount)
+		}
+		return "-"
+	}
+	local := d.tax.state == sellerStateCode
+	rows = append(rows, []totalRow{
+		{label("Integrated GST (IGST)", d.tax.rate, !local), value(d.tax.igst)},
+		{label("Central GST (CGST)", d.tax.rate/2, local), value(d.tax.cgst)},
+		{label("State GST (SGST)", d.tax.rate/2, local), value(d.tax.sgst)},
+		{"Round Off", paiseLabel(d.tax.roundOff)},
 		{"Invoice Total (INR)", invoiceMoney(ord.TotalAmount)},
 	}...)
 	words := wrapInvoiceText("Invoice Value (in words): "+invoiceTotalWords(ord.TotalAmount), 9, rightEdge-leftEdge-14)
@@ -405,7 +459,7 @@ func (d *invoiceLayout) totals(ord Document) {
 }
 
 func Render(ord Document, invoice Metadata) []byte {
-	d := invoiceLayout{invoice: invoice, order: ord}
+	d := invoiceLayout{invoice: invoice, order: ord, tax: calculateTax(ord)}
 	d.startPage()
 	d.orderDetails()
 	d.itemHeader()
