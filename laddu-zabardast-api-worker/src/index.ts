@@ -129,7 +129,7 @@ export default {
           : fail("Request failed", 500);
     }
     response.headers.set("Vary", "Origin");
-    response.headers.set("Cache-Control", "private, no-store");
+    if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "private, no-store");
     if (origin) {
       response.headers.set("Access-Control-Allow-Origin", origin);
       response.headers.set("Access-Control-Allow-Credentials", "true");

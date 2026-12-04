@@ -36,6 +36,9 @@ func loadCartCatalog(ctx context.Context, items []CartItem) (map[string]product.
 
 func priceCartLine(item CartItem, catalog map[string]product.Product, requireAvailable bool) (CartItem, error) {
 	if item.Box != nil {
+		if item.PackID != "" {
+			return CartItem{}, fmt.Errorf("invalid custom box line")
+		}
 		priced, err := box.Price(*item.Box, catalog)
 		if err != nil {
 			return CartItem{}, err
@@ -51,6 +54,14 @@ func priceCartLine(item CartItem, catalog map[string]product.Product, requireAva
 	if !ok {
 		return CartItem{}, fmt.Errorf("product %s is unavailable", id)
 	}
+	p, packErr := p.WithPackSize(item.PackID)
+	if packErr != nil {
+		if requireAvailable {
+			return CartItem{}, packErr
+		}
+		item.PackUnavailable = true
+		return item, nil
+	}
 	choice, price, err := p.UnitPrice(item.Sweetener)
 	if err != nil {
 		if requireAvailable {
@@ -59,7 +70,7 @@ func priceCartLine(item CartItem, catalog map[string]product.Product, requireAva
 		price = item.Price
 	}
 	return CartItem{
-		ID: product.LineID(p.ID, choice), ProductID: p.ID, Name: p.Name, Description: p.Description,
+		ID: product.PackLineID(p.ID, item.PackID, choice), ProductID: p.ID, PackID: item.PackID, Name: p.Name, Description: p.Description,
 		ImageUrl: p.ImageUrl, Price: price, Category: p.Category, Quantity: item.Quantity,
 		Sweetener: choice, SweetenerPrices: p.Options(), SweetenerUnavailable: err != nil,
 	}, nil

@@ -1,6 +1,7 @@
 import { currentUser } from "./accounts";
 import { digest, Env, payload, RequestError, str } from "./common";
 import { deliveryQuote } from "./delivery";
+import { customBoxInvoiceTax, type InvoiceTax } from "./invoice-tax";
 
 export interface Product {
   id: string;
@@ -12,6 +13,8 @@ export interface Product {
   available: boolean;
   sweetenerPrices?: Record<string, number>;
   sweetenerAddOns?: Record<string, number>;
+  packSizes?: { id: string; label: string; price: number }[];
+  invoiceTax?: InvoiceTax;
 }
 type BoxItem = { productId: string; quantity: number; name: string };
 export interface Line {
@@ -20,6 +23,9 @@ export interface Line {
   price: number;
   name: string;
   productId?: string;
+  invoiceTax?: InvoiceTax;
+  packId?: string;
+  packUnavailable?: boolean;
   imageUrl?: string;
   description?: string;
   category?: string;
@@ -79,7 +85,7 @@ export async function priceItems(
     try {
       const count = quantity(input.quantity);
       if (input.box) {
-        if (input.productId || input.sweetener)
+        if (input.productId || input.sweetener || input.packId)
           throw new RequestError("invalid custom box line");
         const selection = object(input.box);
         const size = quantity(selection.size);
@@ -123,12 +129,17 @@ export async function priceItems(
           price: cents / 100,
           category: "laddu",
           name: "Custom Laddu Box (" + size + ")",
+          invoiceTax: customBoxInvoiceTax(env),
           box: { size, items: components },
         });
         continue;
       }
       const product = catalog.get(str(input.productId || input.id));
       if (!product) throw new RequestError("product unavailable");
+      const packId = str(input.packId);
+      const pack = product.packSizes?.find(size => size.id === packId);
+      const packUnavailable = Boolean(packId && !pack);
+      if (packUnavailable && !refresh) throw new RequestError("selected size unavailable");
       const defaultSweetener = product.sweetenerPrices?.standard === undefined ? "jaggery" : "standard";
       const choice =
         str(input.sweetener) || (product.category === "laddu" ? defaultSweetener : "");
@@ -136,18 +147,25 @@ export async function priceItems(
         product.category === "laddu"
           ? { [defaultSweetener]: product.price, ...product.sweetenerPrices }
           : undefined;
+      if (pack && prices) {
+        const offset = Math.round(pack.price * 100) - Math.round(prices[defaultSweetener] * 100);
+        for (const key of Object.keys(prices)) prices[key] = (Math.round(prices[key] * 100) + offset) / 100;
+      }
       let price = choice
         ? prices && Object.hasOwn(prices, choice) ? prices[choice] : undefined
-        : product.price;
+        : pack?.price ?? product.price;
       const unavailable = !!(refresh && choice && price === undefined);
-      if (unavailable && typeof input.price === "number") price = input.price;
+      if ((unavailable || packUnavailable) && typeof input.price === "number") price = input.price;
       if (typeof price !== "number" || !Number.isFinite(price) || price <= 0)
         throw new RequestError("selected option unavailable");
       priced.push({
-        id: product.id + (choice && choice !== "jaggery" ? ":" + choice : ""),
+        id: product.id + (packId ? ":pack:" + packId : "") + (choice && choice !== "jaggery" ? ":" + choice : ""),
         productId: product.id,
+        invoiceTax: product.invoiceTax,
+        packId: packId || undefined,
+        packUnavailable: packUnavailable || undefined,
         quantity: count,
-        name: product.name,
+        name: pack ? `${product.name} (${pack.label})` : packUnavailable ? str(input.name) || product.name : product.name,
         price,
         imageUrl: product.imageUrl,
         category: product.category,

@@ -60,7 +60,7 @@ func UpdateCart(w http.ResponseWriter, r *http.Request, payload CartPayloadPacke
 
 	items := make([]CartItem, 0, len(payload.Items))
 	for _, item := range payload.Items {
-		items = append(items, CartItem{ProductID: strings.TrimSpace(item.ProductID), Quantity: item.Quantity, Box: item.Box, Sweetener: item.Sweetener})
+		items = append(items, CartItem{ProductID: strings.TrimSpace(item.ProductID), Quantity: item.Quantity, Box: item.Box, Sweetener: item.Sweetener, PackID: item.PackID})
 	}
 	itemsToSave, err := refreshCartItems(r.Context(), items, true)
 	if err != nil {
