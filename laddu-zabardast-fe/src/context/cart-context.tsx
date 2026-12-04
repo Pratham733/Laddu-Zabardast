@@ -1,4 +1,4 @@
-import type { Sweetener } from "@/models/product";
+import type { PackSize, Sweetener } from "@/models/product";
 import { priceProductLine } from "@/lib/sweeteners";
 import type { Product, CartItem, LadduBox } from "@/models";
 import React, {
@@ -22,7 +22,7 @@ interface CartContextType {
   retryLoad: () => void;
   syncCart: () => Promise<CartItem[]>;
   reorder: (orderId: string, requestId: string) => Promise<ReorderResult>;
-  addToCart: (product: Product, choice?: Sweetener) => void;
+  addToCart: (product: Product, choice?: Sweetener, pack?: PackSize) => void;
   updateSweetener: (lineId: string, choice: Sweetener) => void;
   addBox: (box: LadduBox) => Promise<void>;
   removeFromCart: (productId: string) => void;
@@ -177,13 +177,13 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     });
   };
 
-  const addToCart = (product: Product, choice?: Sweetener) => {
+  const addToCart = (product: Product, choice?: Sweetener, pack?: PackSize) => {
     if (product.available === false || reorderBusy.current) return;
     if (!product.id) {
       console.error("Product has no id, cannot add to cart:", product);
       return;
     }
-    const line = priceProductLine({ ...product, id: product.id }, 1, choice);
+    const line = priceProductLine({ ...product, id: product.id }, 1, choice, pack);
 
     setCart((prevCart) => {
       const existingItem = prevCart.find((item) => item.id === line.id);

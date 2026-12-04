@@ -11,7 +11,7 @@ export async function prepareProductPhoto(file: File): Promise<File> {
       throw new Error("Choose an image up to 24 megapixels and 12,000 pixels per side");
     }
     const scale = Math.min(1, 1600 / Math.max(width, height));
-    if (scale === 1) return file;
+    if (scale === 1 && file.size <= 200 * 1024) return file;
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
@@ -19,11 +19,11 @@ export async function prepareProductPhoto(file: File): Promise<File> {
     if (!context) throw new Error("Unable to prepare this photo");
     context.imageSmoothingQuality = "high";
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const type = /\.jpe?g$/i.test(file.name) ? "image/jpeg" : "image/png";
     const result = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Unable to prepare this photo")), type, 0.82)
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Unable to prepare this photo")), "image/webp", 0.82)
     );
-    return new File([result], type === "image/jpeg" ? "product.jpg" : "product.png", {type});
+    if (scale === 1 && result.size >= file.size) return file;
+    return new File([result], result.type === "image/webp" ? "product.webp" : "product.png", {type: result.type});
   } finally {
     URL.revokeObjectURL(url);
   }

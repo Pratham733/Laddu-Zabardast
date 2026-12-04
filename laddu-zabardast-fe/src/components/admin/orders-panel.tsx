@@ -55,11 +55,11 @@ function OrderRow({ order, busy, expanded, onExpand, onStatus, onPaid, onDelete 
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update this order."); }
   }
   return <article className="border-b p-4 last:border-b-0 sm:p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
       <div className="min-w-0"><p className="text-sm font-semibold">Order #{id.slice(-8).toUpperCase()}</p><p className="mt-1 text-xs text-muted-foreground">{formatOrderDate(order.createdAt || order.date)}</p><p className="mt-2 break-words text-sm">{order.shippingDetails?.name || "Customer"}</p></div>
       <div className="text-right"><p className="text-base font-semibold tabular-nums">{formatMoney(order.totalAmount)}</p><div className="mt-2 flex flex-wrap justify-end gap-2"><StatusBadge status={current} /><StatusBadge status={isPaid(order) ? "paid" : statusValue(order.paymentStatus)} /></div></div>
     </div>
-    <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div className="mt-4 flex flex-wrap items-center gap-2 [&>select]:basis-full sm:[&>select]:basis-auto">
       <select aria-label={`Status for order ${id.slice(-8)}`} value={selected} onChange={e => setNext(e.target.value)} className={`${adminSelect} min-w-0 flex-1 sm:max-w-44`} disabled={Boolean(busy) || availableStatuses.length === 1}>{availableStatuses.map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select>
       <Button className={adminAction} disabled={Boolean(busy) || selected === current} onClick={save}>{busy === id && <Loader2 className="animate-spin" />}Save status</Button>
       {current === "pending" && <Button type="button" variant="outline" className="h-11 text-destructive" disabled={Boolean(busy)} onClick={() => void onStatus(id, "cancelled")}>Cancel order</Button>}
