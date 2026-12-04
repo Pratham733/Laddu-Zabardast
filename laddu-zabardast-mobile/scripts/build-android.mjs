@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, mkdirSync, copyFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, mkdirSync, copyFileSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import { mobile, mobileBackendURL, run, syncMobileWeb } from "./mobile-web.mjs";
@@ -31,9 +31,22 @@ const source = path.join(android, release ? "app/build/outputs/bundle/release/ap
 const output = path.join(mobile, "output");
 mkdirSync(output, { recursive: true });
 const filename = release ? "laddu-zabardast-release-unsigned.aab" : "laddu-zabardast-debug.apk";
-copyFileSync(source, path.join(output, filename));
+const artifact = path.join(output, filename);
+copyFileSync(source, artifact);
 writeFileSync(path.join(output, "build-info.json"), JSON.stringify({
   appId: "com.ladduzabardast.app", builtAt: new Date().toISOString(),
   backendURL: server, type: release ? "release-unsigned" : "debug", filename,
 }, null, 2) + "\n");
-console.log(`\nBuilt ${path.join(output, filename)}\nAPI: ${server}`);
+console.log(`\nBuilt ${artifact}\nAPI: ${server}`);
+
+if (!release && server === "https://api.ladduzabardast.com.de") {
+  const download = path.resolve(mobile, "../downloads/Laddu-Zabardast.apk");
+  const temporary = `${download}.${process.pid}.tmp`;
+  try {
+    copyFileSync(artifact, temporary);
+    renameSync(temporary, download);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+  console.log(`Updated repository APK: ${download}`);
+}

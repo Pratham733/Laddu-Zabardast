@@ -45,6 +45,8 @@ MOBILE_BACKEND_URL=https://api.example.com npm run mobile:android
 
 A hosted build can connect without USB forwarding. The backend URL is compiled into the assets. Native API requests use Capacitor's HTTP transport. Uploaded images use the same API base URL.
 
+When `MOBILE_BACKEND_URL=https://api.ladduzabardast.com.de`, a successful debug build also refreshes `downloads/Laddu-Zabardast.apk`, the APK linked from the main README. Include that file when publishing the build to GitHub.
+
 ## Build for iPhone Simulator
 
 Install full Xcode 26 or later and an iOS simulator runtime. The iOS project uses Swift Package Manager and targets iOS 15 and later. From `laddu-zabardast-fe`, run:
