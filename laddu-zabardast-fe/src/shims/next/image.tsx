@@ -27,6 +27,9 @@ export default function Image({ priority, fill, unoptimized, className, style, s
       src={src?.startsWith("/uploads/") ? `${backendURL}${src}` : src}
       className={className}
       style={{ ...fillStyle, ...style }}
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
+      decoding="async"
       {...props}
     />
   );
