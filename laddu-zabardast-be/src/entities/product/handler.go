@@ -100,6 +100,8 @@ func CreateProduct(w http.ResponseWriter, r *http.Request, req CreateProductRequ
 		Category:        strings.TrimSpace(req.Category),
 		Available:       available,
 		Weight:          strings.TrimSpace(req.Weight),
+		PackSizes:       req.PackSizes,
+		InvoiceTax:      req.InvoiceTax,
 	}
 
 	collection := getCollection()

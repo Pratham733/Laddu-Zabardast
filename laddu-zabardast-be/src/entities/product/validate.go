@@ -1,7 +1,9 @@
 package product
 
 import (
+	"encoding/json"
 	"errors"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -17,6 +19,12 @@ func validateProductId(id string) error {
 func validateCreateProductReq(req CreateProductRequestPacket) error {
 	if strings.TrimSpace(req.Name) == "" || !validPrice(req.Price) || strings.TrimSpace(req.Category) == "" || strings.TrimSpace(req.ImageUrl) == "" {
 		return errors.New("product name, positive price, category, and imageUrl are required")
+	}
+	if req.InvoiceTax != nil && !req.InvoiceTax.Valid() {
+		return errors.New("enter a valid HSN/SAC code and GST rate")
+	}
+	if err := validatePackSizes(req.PackSizes); err != nil {
+		return err
 	}
 	return validateSweetenerPrices(req.SweetenerPrices)
 }
@@ -62,6 +70,19 @@ func validateUpdateProductReq(id string, req UpdateProductRequestPacket) (bson.M
 			return nil, err
 		}
 		updates["sweetenerPrices"] = *req.SweetenerPrices
+	}
+	if len(req.InvoiceTax) != 0 {
+		var tax *invoicetax.Classification
+		if err := json.Unmarshal(req.InvoiceTax, &tax); err != nil || (tax != nil && !tax.Valid()) {
+			return nil, errors.New("enter a valid HSN/SAC code and GST rate")
+		}
+		updates["invoiceTax"] = tax
+	}
+	if req.PackSizes != nil {
+		if err := validatePackSizes(*req.PackSizes); err != nil {
+			return nil, err
+		}
+		updates["packSizes"] = *req.PackSizes
 	}
 	if req.FoodDetails != nil {
 		details, err := normalizeFoodDetails(*req.FoodDetails)

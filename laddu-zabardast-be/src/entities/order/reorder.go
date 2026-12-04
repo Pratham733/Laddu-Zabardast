@@ -45,7 +45,7 @@ func ReorderHandler(_ http.ResponseWriter, r *http.Request, req ReorderRequest) 
 		if id == "" && item.Box == nil {
 			id = strings.TrimSpace(item.ID)
 		}
-		lines = append(lines, cart.CartItem{ProductID: id, Box: item.Box, Name: item.Name, Sweetener: item.Sweetener, Quantity: item.Quantity})
+		lines = append(lines, cart.CartItem{ProductID: id, Box: item.Box, Name: item.Name, Sweetener: item.Sweetener, PackID: item.PackID, Quantity: item.Quantity})
 	}
 	return cart.Reorder(r.Context(), accountID, orderID, requestID.String(), lines)
 }

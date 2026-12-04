@@ -1,25 +1,30 @@
 package product
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
+)
 
 // ProductPacket represents a product in API requests and responses.
 type ProductPacket struct {
-	FoodDetails     *FoodDetails              `json:"foodDetails,omitempty"`
-	VariantDetails  map[Sweetener]FoodDetails `json:"variantDetails,omitempty"`
-	BestSeller      bool                      `json:"bestSeller,omitempty"`
-	NewArrival      bool                      `json:"newArrival,omitempty"`
-	SweetenerPrices map[Sweetener]float64     `json:"sweetenerPrices,omitempty"`
-	ID              string                    `json:"id"`
-	MongoID         string                    `json:"_id,omitempty"`
-	Key             string                    `json:"key"`
-	Name            string                    `json:"name"`
-	Description     string                    `json:"description"`
-	Price           float64                   `json:"price"`
-	ImageUrl        string                    `json:"imageUrl"`
-	Category        string                    `json:"category"`
-	ProductType     ProductType               `json:"productType,omitempty"`
-	Available       bool                      `json:"available"`
-	Weight          string                    `json:"weight,omitempty"`
+	InvoiceTax      *invoicetax.Classification `json:"invoiceTax,omitempty"`
+	PackSizes       []PackSize                 `json:"packSizes,omitempty"`
+	FoodDetails     *FoodDetails               `json:"foodDetails,omitempty"`
+	VariantDetails  map[Sweetener]FoodDetails  `json:"variantDetails,omitempty"`
+	BestSeller      bool                       `json:"bestSeller,omitempty"`
+	NewArrival      bool                       `json:"newArrival,omitempty"`
+	SweetenerPrices map[Sweetener]float64      `json:"sweetenerPrices,omitempty"`
+	ID              string                     `json:"id"`
+	MongoID         string                     `json:"_id,omitempty"`
+	Key             string                     `json:"key"`
+	Name            string                     `json:"name"`
+	Description     string                     `json:"description"`
+	Price           float64                    `json:"price"`
+	ImageUrl        string                     `json:"imageUrl"`
+	Category        string                     `json:"category"`
+	ProductType     ProductType                `json:"productType,omitempty"`
+	Available       bool                       `json:"available"`
+	Weight          string                     `json:"weight,omitempty"`
 }
 
 func (p ProductPacket) MarshalJSON() ([]byte, error) {
@@ -37,25 +42,29 @@ func (p ProductPacket) MarshalJSON() ([]byte, error) {
 
 // CreateProductRequestPacket represents the incoming request payload to create a product.
 type CreateProductRequestPacket struct {
-	FoodDetails     *FoodDetails              `json:"foodDetails,omitempty"`
-	VariantDetails  map[Sweetener]FoodDetails `json:"variantDetails,omitempty"`
-	BestSeller      bool                      `json:"bestSeller,omitempty"`
-	NewArrival      bool                      `json:"newArrival,omitempty"`
-	SweetenerPrices map[Sweetener]float64     `json:"sweetenerPrices,omitempty"`
-	Name            string                    `json:"name"`
-	Description     string                    `json:"description"`
-	Price           float64                   `json:"price"`
-	ImageUrl        string                    `json:"imageUrl"`
-	Category        string                    `json:"category"`
-	ProductType     ProductType               `json:"productType,omitempty"`
-	Available       *bool                     `json:"available,omitempty"`
-	Weight          string                    `json:"weight,omitempty"`
+	InvoiceTax      *invoicetax.Classification `json:"invoiceTax,omitempty"`
+	PackSizes       []PackSize                 `json:"packSizes,omitempty"`
+	FoodDetails     *FoodDetails               `json:"foodDetails,omitempty"`
+	VariantDetails  map[Sweetener]FoodDetails  `json:"variantDetails,omitempty"`
+	BestSeller      bool                       `json:"bestSeller,omitempty"`
+	NewArrival      bool                       `json:"newArrival,omitempty"`
+	SweetenerPrices map[Sweetener]float64      `json:"sweetenerPrices,omitempty"`
+	Name            string                     `json:"name"`
+	Description     string                     `json:"description"`
+	Price           float64                    `json:"price"`
+	ImageUrl        string                     `json:"imageUrl"`
+	Category        string                     `json:"category"`
+	ProductType     ProductType                `json:"productType,omitempty"`
+	Available       *bool                      `json:"available,omitempty"`
+	Weight          string                     `json:"weight,omitempty"`
 }
 
 type CreateProductRequest = CreateProductRequestPacket
 
 // UpdateProductRequestPacket represents the incoming request payload to update a product.
 type UpdateProductRequestPacket struct {
+	InvoiceTax      json.RawMessage            `json:"invoiceTax,omitempty"`
+	PackSizes       *[]PackSize                `json:"packSizes,omitempty"`
 	FoodDetails     *FoodDetails               `json:"foodDetails,omitempty"`
 	VariantDetails  *map[Sweetener]FoodDetails `json:"variantDetails,omitempty"`
 	BestSeller      *bool                      `json:"bestSeller,omitempty"`
@@ -116,6 +125,8 @@ func ProductToPacket(p Product) ProductPacket {
 		ProductType:     pType,
 		Available:       p.Available,
 		Weight:          p.Weight,
+		PackSizes:       p.PackSizes,
+		InvoiceTax:      p.InvoiceTax,
 	}
 }
 

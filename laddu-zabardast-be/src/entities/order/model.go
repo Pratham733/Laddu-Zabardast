@@ -5,17 +5,20 @@ import (
 
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 )
 
 type OrderItem struct {
-	Sweetener product.Sweetener `bson:"sweetener,omitempty" json:"sweetener,omitempty"`
-	Box       *box.Selection    `bson:"box,omitempty" json:"box,omitempty"`
-	ID        string            `bson:"id,omitempty" json:"id,omitempty"`
-	ProductID string            `bson:"productId,omitempty" json:"productId,omitempty"`
-	Name      string            `bson:"name" json:"name"`
-	Quantity  int               `bson:"quantity" json:"quantity"`
-	Price     float64           `bson:"price" json:"price"`
-	ImageUrl  string            `bson:"imageUrl,omitempty" json:"imageUrl,omitempty"`
+	InvoiceTax *invoicetax.Classification `bson:"invoiceTax,omitempty" json:"invoiceTax,omitempty"`
+	PackID     string                     `bson:"packId,omitempty" json:"packId,omitempty"`
+	Sweetener  product.Sweetener          `bson:"sweetener,omitempty" json:"sweetener,omitempty"`
+	Box        *box.Selection             `bson:"box,omitempty" json:"box,omitempty"`
+	ID         string                     `bson:"id,omitempty" json:"id,omitempty"`
+	ProductID  string                     `bson:"productId,omitempty" json:"productId,omitempty"`
+	Name       string                     `bson:"name" json:"name"`
+	Quantity   int                        `bson:"quantity" json:"quantity"`
+	Price      float64                    `bson:"price" json:"price"`
+	ImageUrl   string                     `bson:"imageUrl,omitempty" json:"imageUrl,omitempty"`
 }
 
 func (i OrderItem) displayName() string {
