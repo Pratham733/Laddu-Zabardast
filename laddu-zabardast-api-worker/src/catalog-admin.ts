@@ -1,4 +1,5 @@
 import { imageSize } from "image-size";
+import { readInvoiceTax } from "./invoice-tax";
 import { currentUser, UserRow, userView } from "./accounts";
 import { Env, payload, RequestError, str } from "./common";
 
@@ -69,6 +70,27 @@ function productPacket(id: string, body: Fields) {
       throw new RequestError("invalid sweetener");
     variants[key] = details(val);
   }
+  const weight = str(body.weight);
+  const rawPacks = body.packSizes ?? [];
+  if (!Array.isArray(rawPacks) || rawPacks.length > 20) throw new RequestError("Add up to 20 sizes");
+  const normalizeLabel = (label: string) => label.toLowerCase().replace(/\s/g, "");
+  const labels = new Set([normalizeLabel(weight || "Standard size")]);
+  const ids = new Set<string>();
+  const base = prices.standard ?? prices.jaggery;
+  const minimumAdjustment = Math.min(...Object.values(prices)) - base;
+  const packSizes = rawPacks.map(entry => {
+    const packId = str(entry?.id);
+    const label = str(entry?.label);
+    const normalized = normalizeLabel(label);
+    if (!/^[\w-]{1,64}$/.test(packId) || ids.has(packId) || !label || label.length > 36 || labels.has(normalized))
+      throw new RequestError("Each size needs a unique ID and label");
+    const packPrice = money(entry?.price);
+    if (category === "laddu" && Math.round((packPrice + minimumAdjustment) * 100) <= 0)
+      throw new RequestError("Size prices must stay positive with sweetener adjustments");
+    ids.add(packId);
+    labels.add(normalized);
+    return { id: packId, label, price: packPrice };
+  });
   return {
     id,
     _id: id,
@@ -79,7 +101,9 @@ function productPacket(id: string, body: Fields) {
     imageUrl,
     price,
     description: str(body.description),
-    weight: str(body.weight),
+    weight,
+    packSizes: packSizes.length ? packSizes : undefined,
+    invoiceTax: readInvoiceTax(body.invoiceTax),
     available: body.available !== false,
     bestSeller: body.bestSeller === true,
     newArrival: body.newArrival === true,
@@ -148,6 +172,8 @@ export async function adminRoute(request: Request, env: Env, path: string) {
       headers: {
         "Content-Type":
           stored.httpMetadata?.contentType || "application/octet-stream",
+        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+        ETag: stored.httpEtag,
         "X-Content-Type-Options": "nosniff",
       },
     });

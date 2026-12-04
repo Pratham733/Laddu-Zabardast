@@ -1,4 +1,6 @@
 export interface Env {
+  CUSTOM_BOX_HSN?: string;
+  CUSTOM_BOX_GST_RATE?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_CALLBACK_URL?: string;

@@ -290,10 +290,11 @@ try {
   });
   assert.equal(uploaded.status, 200, await uploaded.clone().text());
   const { imageUrl } = await uploaded.json();
+  const photo = await api.fetch(new URL(imageUrl).pathname);
+  assert.match(photo.headers.get("Cache-Control"), /^public, max-age=/);
+  assert.ok(photo.headers.get("ETag"));
   assert.deepEqual(
-    Buffer.from(
-      await (await api.fetch(new URL(imageUrl).pathname)).arrayBuffer()
-    ),
+    Buffer.from(await photo.arrayBuffer()),
     Buffer.from(jpegData)
   );
   const queued = await DB.prepare(
@@ -356,6 +357,8 @@ try {
   const addonProduct = await postJson("/products/create", {
     name: "Sweetener add-ons", category: "laddu", price: 1000, imageUrl: "/example.jpg",
     sweetenerAddOns: { jaggery: 30, honey: 70 },
+    weight: "0.5kg", packSizes: [{ id: "one-kg", label: "1kg", price: 1300 }],
+    invoiceTax: { hsn: "17049020", gstRate: 5 },
   }, session);
   assert.equal(addonProduct.status, 201, await addonProduct.clone().text());
   const { product: addon } = await addonProduct.json();
@@ -366,6 +369,41 @@ try {
   }, session);
   assert.equal(absolutePrices.status, 201, await absolutePrices.clone().text());
   assert.deepEqual((await absolutePrices.json()).product.sweetenerPrices, addon.sweetenerPrices);
+  const sizeItems = [
+    { productId: addon.id, quantity: 1, sweetener: "honey" },
+    { productId: addon.id, packId: "one-kg", quantity: 1, sweetener: "honey" },
+  ];
+  const sizedCart = await api.fetch("/cart/" + user.id, {
+    method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ items: sizeItems }),
+  });
+  assert.equal(sizedCart.status, 200, await sizedCart.clone().text());
+  const { items: sizedLines } = await (await api.fetch("/cart/" + user.id, { headers: auth })).json();
+  assert.deepEqual(sizedLines.map(line => line.price), [1070, 1370]);
+  assert.notEqual(sizedLines[0].id, sizedLines[1].id);
+  assert.match(sizedLines[1].name, /\(1kg\)$/);
+  const withSizes = {
+    ...order, requestId: randomUUID(), totalAmount: 2440,
+    shippingDetails: { ...order.shippingDetails, postalCode: "110001" }, items: sizeItems,
+  };
+  assert.equal((await postJson("/create-order", { ...withSizes, items: [{ ...sizeItems[1], packId: "removed" }] }, session)).status, 400);
+  const sizedOrder = await postJson("/create-order", withSizes, session);
+  assert.equal(sizedOrder.status, 201, await sizedOrder.clone().text());
+  const { orderId: sizedId } = await sizedOrder.json();
+  const { order: sizedSnapshot } = await (await api.fetch("/orders/" + sizedId, { headers: auth })).json();
+  assert.equal(sizedSnapshot.items[1].packId, "one-kg");
+  assert.match(sizedSnapshot.items[1].name, /\(1kg\)$/);
+  assert.deepEqual(sizedSnapshot.items[1].invoiceTax, { hsn: "17049020", gstRate: 5 });
+  const changedTax = await api.fetch("/products/edit/" + addon.id, {
+    method: "PUT", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ invoiceTax: { hsn: "17049020", gstRate: 0 } }),
+  });
+  assert.equal(changedTax.status, 200);
+  assert.equal((await changedTax.json()).product.invoiceTax.gstRate, 0);
+  const storedInvoice = await DB.prepare("SELECT snapshot FROM invoices WHERE order_id=?").bind(sizedId).first("snapshot");
+  assert.equal(JSON.parse(storedInvoice).items[1].invoiceTax.gstRate, 5);
+  const sizedReorder = await postJson("/orders/" + sizedId + "/reorder", { requestId: randomUUID() }, session);
+  assert.equal(sizedReorder.status, 200);
+  assert.ok((await sizedReorder.json()).items.some(line => line.packId === "one-kg" && line.price === 1370));
   const pricedOrder = {
     ...order, requestId: randomUUID(), totalAmount: 1145,
     shippingDetails: { ...order.shippingDetails, postalCode: "110001" },
@@ -385,7 +423,7 @@ try {
   assert.equal((await api.fetch("/orders/" + pricedId, { headers: auth })).status, 404);
   assert.equal((await postJson("/create-order", pricedOrder, session)).status, 409);
   assert.deepEqual(Buffer.from(await (await api.fetch(pdfPath, { headers: auth })).arrayBuffer()), archivedBytes);
-  console.log("Delivery rules, offers, sweetener add-ons, and order deletion passed");
+  console.log("Delivery rules, offers, pack sizes, sweetener add-ons, and order deletion passed");
   const resetCode = "synthetic-reset";
   await DB.prepare("INSERT INTO password_resets VALUES (?,?,unixepoch())")
     .bind(other.user.id, createHash("sha256").update(resetCode).digest("hex"))
