@@ -36,6 +36,9 @@ function readQuantity(label: string): Quantity {
 export function ProductEditor({ product, onClose, onSave }: Props) {
   const [values, setValues] = useState({ name: product?.name || "", price: String(product?.price ?? ""), category: product?.category || "laddu", description: product?.description || "", imageUrl: product?.imageUrl || "", available: product?.available !== false, bestSeller: !!product?.bestSeller, newArrival: !!product?.newArrival });
   const [editedQuantity, setEditedQuantity] = useState<Quantity>();
+  const [packs, setPacks] = useState(() => (product?.packSizes ?? []).map(size => ({ ...size, price: String(size.price) })));
+  const [hsn, setHSN] = useState(product?.invoiceTax?.hsn ?? "");
+  const [gstRate, setGSTRate] = useState(String(product?.invoiceTax?.gstRate ?? ""));
   const savedLabel = product?.weight ?? "";
   const quantity = editedQuantity ?? readQuantity(savedLabel);
   const [variantPrices, setVariantPrices] = useState(() => Object.fromEntries(addOnOptions.map(option => {
@@ -94,6 +97,12 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
     const price = Number(values.price);
     if (!values.name.trim() || !Number.isFinite(price) || price <= 0) { setError("Enter a product name and a price greater than zero."); return; }
     if (!file && !values.imageUrl.trim()) { setError("Add an image URL or choose an image file."); return; }
+    const invoiceTax = hsn.trim() || gstRate ? { hsn: hsn.trim(), gstRate: Number(gstRate) } : null;
+    if (invoiceTax && (!/^(?:\d{4}|\d{6}|\d{8})$/.test(invoiceTax.hsn) || !gstRate ||
+      !Number.isFinite(invoiceTax.gstRate) || invoiceTax.gstRate < 0 || invoiceTax.gstRate > 100)) {
+      setError("Enter a 4-, 6-, or 8-digit HSN/SAC code and the applicable GST rate.");
+      return;
+    }
     let weight = savedLabel;
     if (editedQuantity) {
       weight = "";
@@ -118,6 +127,14 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
         sweetenerAddOns[option] = optionPrice;
       }
     }
+    const packSizes = packs.map(pack => ({ ...pack, label: pack.label.trim(), price: Number(pack.price) }));
+    const labels = [weight || "Standard size", ...packSizes.map(pack => pack.label)].map(label => label.toLowerCase().replace(/\s/g, ""));
+    if (labels.length !== new Set(labels).size) { setError("Each size needs a different label."); return; }
+    if (packSizes.some(pack => !pack.label || !Number.isFinite(pack.price) || pack.price <= 0 ||
+      Object.values(sweetenerAddOns).some(addOn => pack.price + addOn <= 0))) {
+      setError("Enter a label and a positive price for every size, including any sweetener discounts.");
+      return;
+    }
     setSaving(true);
     try {
       let imageUrl = values.imageUrl.trim();
@@ -135,7 +152,7 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
       const sweetenerPrices: SweetenerPrices = Object.fromEntries(Object.entries(sweetenerAddOns)
         .map(([option, amount]) => [option, (Math.round(price * 100) + Math.round(amount * 100)) / 100]));
       if (sweetenerAddOns.jaggery !== undefined) sweetenerPrices.standard = price;
-      await onSave({ ...values, name: values.name.trim(), description: values.description.trim(), weight, imageUrl, price, sweetenerAddOns, sweetenerPrices, foodDetails: food.shared, variantDetails: values.category === "laddu" ? food.variants : {} });
+      await onSave({ ...values, name: values.name.trim(), description: values.description.trim(), weight, packSizes, invoiceTax, imageUrl, price, sweetenerAddOns, sweetenerPrices, foodDetails: food.shared, variantDetails: values.category === "laddu" ? food.variants : {} });
       onClose();
     } catch (reason) { setError(errorMessage(reason, "Could not save this product. Please try again.")); }
     finally { setSaving(false); }
@@ -150,6 +167,16 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
             <div><Label htmlFor="product-price">Base price (₹)</Label><Input id="product-price" className="mt-1 h-11" type="number" min="0.01" step="0.01" value={values.price} onChange={e => change("price", e.target.value)} required /></div>
             <div><Label htmlFor="product-category">Category</Label><select id="product-category" className={`mt-1 ${adminSelect}`} value={values.category} onChange={e => change("category", e.target.value)}><option value="laddu">Laddus</option><option value="pickle">Pickles</option><option value="gift">Gift boxes</option></select></div>
           </div>
+          <fieldset className="space-y-2 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-semibold">Invoice tax details</legend>
+            <p className="text-xs text-muted-foreground">Enter the tax classification for this product. Listed prices include any GST you set here.</p>
+            <div className="grid grid-cols-2 items-end gap-3">
+              <div className="min-w-0"><Label htmlFor="product-hsn">HSN/SAC code</Label><Input id="product-hsn" className="mt-1 h-11" inputMode="numeric" maxLength={8}
+                value={hsn} onChange={event => setHSN(event.target.value)} /></div>
+              <div className="min-w-0"><Label htmlFor="product-gst-rate">GST rate (%)</Label><Input id="product-gst-rate" className="mt-1 h-11" type="number" min="0" max="100" step="0.01"
+                value={gstRate} onChange={event => setGSTRate(event.target.value)} /></div>
+            </div>
+          </fieldset>
           {values.category === "laddu" && <fieldset className="rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">Optional sweetener add-ons</legend>
             <p className="mb-3 text-xs text-muted-foreground">Enter the amount added to the base price. Leave jaggery blank to include it in the base price. Leave other options blank to hide them.</p>
@@ -189,6 +216,20 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
               <button type="button" className="underline" onClick={() => setEditedQuantity({ type: "", value: "" })}>Clear label</button>
             </p>}
           </div>
+          <fieldset className="space-y-3 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-semibold">Additional sizes (optional)</legend>
+            <p className="text-xs text-muted-foreground">Set a price for each additional size. Sweetener add-ons apply to every size.</p>
+            {packs.map((pack, index) => <div className="grid grid-cols-2 items-end gap-2 rounded-lg border p-2" key={pack.id}>
+              <label className="min-w-0 text-sm">Size label<Input className="mt-1 h-11" value={pack.label} required maxLength={36} placeholder="e.g. 1kg or Box of 16"
+                onChange={event => setPacks(current => current.map(item => item.id === pack.id ? { ...item, label: event.target.value } : item))} /></label>
+              <label className="min-w-0 text-sm">Price (₹)<Input className="mt-1 h-11" type="number" required min="0.01" step="0.01" value={pack.price}
+                onChange={event => setPacks(current => current.map(item => item.id === pack.id ? { ...item, price: event.target.value } : item))} /></label>
+              <Button type="button" variant="ghost" className="col-span-2 justify-self-start" aria-label={`Remove size ${index + 1}`}
+                onClick={() => setPacks(current => current.filter(item => item.id !== pack.id))}>Remove size</Button>
+            </div>)}
+            <Button type="button" variant="outline" disabled={packs.length >= 20}
+              onClick={() => setPacks(current => [...current, { id: crypto.randomUUID(), label: "", price: "" }])}>Add size</Button>
+          </fieldset>
           <div><Label htmlFor="product-description">Description</Label><Textarea id="product-description" className="mt-1 min-h-24" value={values.description} onChange={e => change("description", e.target.value)} required /></div>
           <FoodDetailsEditor hasVariants={values.category === "laddu"} shared={food.shared} variants={food.variants}
             onChange={(shared, variants) => setFood({ shared, variants })} />

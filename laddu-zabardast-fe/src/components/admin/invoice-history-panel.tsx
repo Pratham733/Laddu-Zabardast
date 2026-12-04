@@ -109,15 +109,16 @@ export default function InvoiceHistoryPanel() {
         <ul className="divide-y" aria-label="Monthly invoices">
           {rows.map(row => (
             <li key={row.orderId} className="px-4 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
+              <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3">
                 <input type="checkbox" checked={selected.has(row.orderId)} disabled={Boolean(busy)} onChange={() => toggle(row.orderId)}
                   className="h-4 w-4 shrink-0 accent-primary" />
                 <span className="min-w-0">
                   <span className="block break-words text-sm font-semibold">{row.customerName || "Customer"}</span>
-                  <span className="block text-xs text-muted-foreground">{row.number} · {invoiceDate.format(new Date(row.issuedAt))} · {formatMoney(row.totalAmount)}</span>
+                  <span className="block break-words text-xs text-muted-foreground">{row.number} · {invoiceDate.format(new Date(row.issuedAt))} · {formatMoney(row.totalAmount)}</span>
                 </span>
               </label>
+              <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="min-h-11 shrink-0"
                 aria-expanded={expanded === row.orderId} aria-controls={`invoice-order-${row.orderId}`}
                 onClick={() => setExpanded(expanded === row.orderId ? undefined : row.orderId)}>
@@ -126,8 +127,9 @@ export default function InvoiceHistoryPanel() {
               </Button>
               <Button variant="outline" className="min-h-11 shrink-0" disabled={Boolean(busy)}
                 aria-label={`Download invoice ${row.number}`} onClick={() => void download(row.orderId)}>
-                <Download />{busy === row.orderId ? "Preparing…" : "PDF"}
+                <Download />{busy === row.orderId ? "Preparing…" : "Download invoice"}
               </Button>
+              </div>
               </div>
               <div id={`invoice-order-${row.orderId}`} hidden={expanded !== row.orderId}>
                 {expanded === row.orderId && <InvoiceOrderDetails orderId={row.orderId} />}
