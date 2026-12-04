@@ -1,7 +1,10 @@
 // Package invoicepdf draws the same immutable invoice for the Go server and Cloudflare.
 package invoicepdf
 
-import "time"
+import (
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
+	"time"
+)
 
 var invoiceZone = time.FixedZone("IST", 19800)
 
@@ -20,6 +23,7 @@ type Item struct {
 	Quantity             int
 	Price                float64
 	Box                  *Box
+	InvoiceTax           *invoicetax.Classification
 }
 type Document struct {
 	ID, CreatedAt, Date, PaymentMethod, PaymentStatus string
