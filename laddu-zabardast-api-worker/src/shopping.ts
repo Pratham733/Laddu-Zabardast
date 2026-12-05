@@ -2,6 +2,7 @@ import { currentUser } from "./accounts";
 import { digest, Env, payload, RequestError, str } from "./common";
 import { deliveryQuote } from "./delivery";
 import { customBoxInvoiceTax, type InvoiceTax } from "./invoice-tax";
+import { getLadduBoxPack, ladduPiecesInPaise, LADDU_BOX_VARIETY_LIMIT } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
 
 export interface Product {
   id: string;
@@ -11,6 +12,7 @@ export interface Product {
   imageUrl: string;
   description: string;
   available: boolean;
+  weight?: string;
   sweetenerPrices?: Record<string, number>;
   sweetenerAddOns?: Record<string, number>;
   packSizes?: { id: string; label: string; price: number }[];
@@ -60,14 +62,11 @@ export async function priceItems(
   for (const input of inputs) {
     if (input.box) {
       const box = object(input.box);
-      if (
-        !Array.isArray(box.items) ||
-        ![9, 16].includes(Number(box.size)) ||
-        box.items.length > Number(box.size)
-      )
-        throw new RequestError("invalid box selection");
-      for (const component of box.items)
-        ids.add(str(object(component).productId));
+      if ((box.size === 9 || box.size === 16) && Array.isArray(box.items) && box.items.length <= LADDU_BOX_VARIETY_LIMIT[box.size]) {
+        for (const component of box.items) {
+          if (component && typeof component === "object") ids.add(str(component.productId));
+        }
+      }
     } else ids.add(str(input.productId || input.id));
   }
   const { results } = await env.DB.prepare(
@@ -88,25 +87,35 @@ export async function priceItems(
         if (input.productId || input.sweetener || input.packId)
           throw new RequestError("invalid custom box line");
         const selection = object(input.box);
-        const size = quantity(selection.size);
+        const size = selection.size;
+        if ((size !== 9 && size !== 16) || !Array.isArray(selection.items)) {
+          throw new RequestError("Choose a box of 9 or 16 laddus");
+        }
+        const limit = LADDU_BOX_VARIETY_LIMIT[size];
+        if (selection.items.length > limit) {
+          throw new RequestError(`Choose at most ${limit} types for a box of ${size}`);
+        }
         const components: BoxItem[] = [];
         let cents = 0;
-        for (const raw of selection.items as unknown[]) {
+        let remaining: number = size;
+        for (const raw of selection.items) {
           const component = object(raw);
           const product = catalog.get(str(component.productId));
-          if (!product || product.category !== "laddu")
-            throw new RequestError("laddu unavailable for custom box");
+          const pack = product && getLadduBoxPack(product, size);
+          if (!product || !pack) throw new RequestError("Choose available laddus sold by the box");
           if (components.some((c) => c.productId === product.id))
             throw new RequestError("duplicate box component");
           const amount = quantity(component.quantity);
+          if (amount > remaining) throw new RequestError("fill the box to the selected size");
+          remaining -= amount;
           components.push({
             productId: product.id,
             name: product.name,
             quantity: amount,
           });
-          cents += Math.round(product.price * 100) * amount;
+          cents += ladduPiecesInPaise(pack, amount);
         }
-        if (components.reduce((sum, c) => sum + c.quantity, 0) !== size)
+        if (remaining !== 0)
           throw new RequestError("fill the box to the selected size");
         components.sort((a, b) => (a.productId < b.productId ? -1 : 1));
         const key =

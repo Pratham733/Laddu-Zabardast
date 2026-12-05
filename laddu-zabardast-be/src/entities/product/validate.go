@@ -26,6 +26,9 @@ func validateCreateProductReq(req CreateProductRequestPacket) error {
 	if err := validatePackSizes(req.PackSizes); err != nil {
 		return err
 	}
+	if err := validateLadduMeasurement(strings.TrimSpace(req.Category), req.Weight, req.PackSizes); err != nil {
+		return err
+	}
 	return validateSweetenerPrices(req.SweetenerPrices)
 }
 

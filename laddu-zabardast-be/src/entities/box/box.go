@@ -38,11 +38,17 @@ func ValidateItem(productID string, selection *Selection) error {
 	if productID != "" {
 		return errors.New("a box line cannot also specify a productId")
 	}
-	if selection.Size != 9 && selection.Size != 16 {
+	var limit int
+	switch selection.Size {
+	case 9:
+		limit = 3
+	case 16:
+		limit = 4
+	default:
 		return errors.New("box size must be 9 or 16")
 	}
-	if len(selection.Items) > selection.Size {
-		return errors.New("too many items for this box")
+	if len(selection.Items) > limit {
+		return fmt.Errorf("choose at most %d types for a box of %d", limit, selection.Size)
 	}
 	remaining := selection.Size
 	seen := make(map[string]bool, len(selection.Items))
@@ -85,10 +91,11 @@ func Price(selection Selection, catalog map[string]product.Product) (PricedSelec
 	for _, component := range selection.Items {
 		id := strings.TrimSpace(component.ProductID)
 		p, ok := catalog[id]
-		if !ok || !p.Available || p.Category != string(product.TypeLaddu) || p.Price <= 0 {
+		count, price := p.BoxPack(selection.Size)
+		if !ok || !p.Available || count == 0 {
 			return PricedSelection{}, fmt.Errorf("laddu %s is unavailable for custom boxes", id)
 		}
-		cents += math.Round(p.Price*100) * float64(component.Quantity)
+		cents += math.Round(math.Round(price*100) * float64(component.Quantity) / float64(count))
 		items = append(items, Component{ProductID: id, Quantity: component.Quantity, Name: p.Name})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ProductID < items[j].ProductID })

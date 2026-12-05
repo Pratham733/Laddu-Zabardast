@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,7 +16,11 @@ import (
 func GetProducts(w http.ResponseWriter, r *http.Request) (*GetProductsResponsePacket, error) {
 	category := r.URL.Query().Get("category")
 	filter := bson.M{}
-	if category != "" && category != CategoryAll {
+	boxedLaddus := r.URL.Query().Get("pack") == "box"
+	if boxedLaddus {
+		filter["category"] = string(TypeLaddu)
+		filter["available"] = true
+	} else if category != "" && category != CategoryAll {
 		filter["category"] = category
 	}
 
@@ -29,6 +34,12 @@ func GetProducts(w http.ResponseWriter, r *http.Request) (*GetProductsResponsePa
 	var products []Product
 	if err := cursor.All(r.Context(), &products); err != nil {
 		return nil, err
+	}
+	if boxedLaddus {
+		products = slices.DeleteFunc(products, func(p Product) bool {
+			count, _ := p.BoxPack(0)
+			return count == 0
+		})
 	}
 
 	packets := ProductsToPacketList(products)
@@ -131,12 +142,42 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request, req UpdateProductRequ
 	}
 
 	collection := getCollection()
-	result, err := collection.UpdateOne(r.Context(), bson.M{"_id": id}, bson.M{"$set": updates})
+	filter := bson.M{"_id": id}
+	if req.Category != nil || req.Weight != nil || req.PackSizes != nil {
+		var current Product
+		if err := collection.FindOne(r.Context(), filter).Decode(&current); err != nil {
+			return nil, err
+		}
+		category, label, packs := current.Category, current.Weight, current.PackSizes
+		if value, ok := updates["category"].(string); ok {
+			category = value
+		}
+		if value, ok := updates["weight"].(string); ok {
+			label = value
+		}
+		if req.PackSizes != nil {
+			packs = *req.PackSizes
+		}
+		if category != current.Category || label != current.Weight || !slices.EqualFunc(packs, current.PackSizes, func(a, b PackSize) bool {
+			return strings.TrimSpace(a.Label) == strings.TrimSpace(b.Label)
+		}) {
+			if err := validateLadduMeasurement(category, label, packs); err != nil {
+				return nil, err
+			}
+		}
+		filter["category"] = current.Category
+		filter["packSizes"] = current.PackSizes
+		filter["weight"] = current.Weight
+		if current.Weight == "" {
+			filter["weight"] = bson.M{"$in": []any{nil, ""}}
+		}
+	}
+	result, err := collection.UpdateOne(r.Context(), filter, bson.M{"$set": updates})
 	if err != nil {
 		return nil, err
 	}
 	if result.MatchedCount == 0 {
-		return nil, errors.New("product not found")
+		return nil, errors.New("product changed or was removed, refresh and retry")
 	}
 
 	var updated Product
