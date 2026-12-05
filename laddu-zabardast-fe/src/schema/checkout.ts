@@ -4,15 +4,18 @@ import { gstStateCode } from "@/lib/invoice-gst";
 
 export const ORDER_INSTRUCTIONS_LIMIT = 500;
 
-export const checkoutSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1, "Name is required"),
-  address: z.string().min(1, "Address is required"),
+export const checkoutAddressSchema = z.object({
   phone: mobileNumber,
-  city: z.string().min(1, "City is required"),
-  state: z.string().trim().refine(state => !!gstStateCode(state), "Enter a valid Indian state or union territory."),
+  address: z.string().trim().min(1, "Enter your street address."),
+  city: z.string().trim().min(1, "Enter your city."),
   postalCode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a six-digit Indian PIN code"),
-  country: z.string().min(1, "Country is required"),
+  state: z.string().trim().refine(state => !!gstStateCode(state), "Enter a valid Indian state or union territory."),
+  country: z.string().trim().min(1, "Enter your country."),
+});
+
+export const checkoutSchema = checkoutAddressSchema.extend({
+  name: z.string().trim().min(1, "Enter your full name."),
+  email: z.string().trim().email("Enter a valid email address."),
   instructions: z.string().trim().refine(
     (value) => Array.from(value).length <= ORDER_INSTRUCTIONS_LIMIT,
     `Use at most ${ORDER_INSTRUCTIONS_LIMIT} characters`,
