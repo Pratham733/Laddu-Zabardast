@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { errorMessage } from "@/lib/store-display";
+import { boxPieceCount, ladduPiecePriceLabel } from "@/lib/laddu-box-pricing";
 
 interface Props { product: Product | null; onClose: () => void; onSave: (value: Omit<Product, "id">) => Promise<void> }
 interface Quantity { type: "" | "box" | "weight"; value: string }
@@ -20,11 +21,8 @@ export const adminSelect = "h-11 w-full rounded-lg border border-input bg-backgr
 export const adminAction = "h-11 rounded-lg bg-orange-700 text-white shadow-none hover:bg-orange-800";
 
 function readQuantity(label: string): Quantity {
-  const box = /^box of\s+(\d+)$/i.exec(label.trim());
-  if (box) {
-    const count = Number(box[1]);
-    if (Number.isSafeInteger(count) && count > 0) return { type: "box", value: String(count) };
-  }
+  const count = boxPieceCount(label);
+  if (count) return { type: "box", value: String(count) };
   const weight = /^(\d*\.?\d+)\s*(kg|g)$/i.exec(label.trim());
   if (weight) {
     const kilograms = Number(weight[1]) / (weight[2].toLowerCase() === "g" ? 1000 : 1);
@@ -40,7 +38,11 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
   const [hsn, setHSN] = useState(product?.invoiceTax?.hsn ?? "");
   const [gstRate, setGSTRate] = useState(String(product?.invoiceTax?.gstRate ?? ""));
   const savedLabel = product?.weight ?? "";
-  const quantity = editedQuantity ?? readQuantity(savedLabel);
+  const isLaddu = values.category === "laddu";
+  const enteredQuantity = editedQuantity ?? readQuantity(savedLabel);
+  const quantity: Quantity = isLaddu && enteredQuantity.type !== "box" ? { type: "box", value: "" } : enteredQuantity;
+  const pieceCount = quantity.type === "box" ? boxPieceCount(`Box of ${quantity.value}`) : undefined;
+  const basePrice = Number(values.price);
   const [variantPrices, setVariantPrices] = useState(() => Object.fromEntries(addOnOptions.map(option => {
     const legacyPrice = product?.sweetenerPrices?.[option];
     const addOn = product?.sweetenerAddOns?.[option] ??
@@ -104,7 +106,8 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
       return;
     }
     let weight = savedLabel;
-    if (editedQuantity) {
+    if (isLaddu && !pieceCount) { setError("Enter the number of laddus per box."); return; }
+    if (isLaddu || editedQuantity) {
       weight = "";
       if (quantity.type) {
         const amount = Number(quantity.value);
@@ -128,7 +131,13 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
       }
     }
     const packSizes = packs.map(pack => ({ ...pack, label: pack.label.trim(), price: Number(pack.price) }));
-    const labels = [weight || "Standard size", ...packSizes.map(pack => pack.label)].map(label => label.toLowerCase().replace(/\s/g, ""));
+    if (isLaddu && packSizes.some(pack => !boxPieceCount(pack.label))) {
+      setError("Enter a whole-number laddu count for every box size.");
+      return;
+    }
+    const labels = [weight || "Standard size", ...packSizes.map(pack => pack.label)].map(label =>
+      isLaddu ? String(boxPieceCount(label)) : label.toLowerCase().replace(/\s/g, "")
+    );
     if (labels.length !== new Set(labels).size) { setError("Each size needs a different label."); return; }
     if (packSizes.some(pack => !pack.label || !Number.isFinite(pack.price) || pack.price <= 0 ||
       Object.values(sweetenerAddOns).some(addOn => pack.price + addOn <= 0))) {
@@ -164,7 +173,7 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
         <fieldset disabled={saving} className="space-y-4">
           <div><Label htmlFor="product-name">Product name</Label><Input id="product-name" className="mt-1 h-11" value={values.name} onChange={e => change("name", e.target.value)} required maxLength={150} placeholder="e.g. Besan Laddu" /></div>
           <div className="grid grid-cols-2 gap-4">
-            <div><Label htmlFor="product-price">Base price (₹)</Label><Input id="product-price" className="mt-1 h-11" type="number" min="0.01" step="0.01" value={values.price} onChange={e => change("price", e.target.value)} required /></div>
+            <div><Label htmlFor="product-price">{isLaddu ? "Price per box (₹)" : "Base price (₹)"}</Label><Input id="product-price" className="mt-1 h-11" type="number" min="0.01" step="0.01" value={values.price} onChange={e => change("price", e.target.value)} required /></div>
             <div><Label htmlFor="product-category">Category</Label><select id="product-category" className={`mt-1 ${adminSelect}`} value={values.category} onChange={e => change("category", e.target.value)}><option value="laddu">Laddus</option><option value="pickle">Pickles</option><option value="gift">Gift boxes</option></select></div>
           </div>
           <fieldset className="space-y-2 rounded-lg border p-3">
@@ -195,12 +204,13 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
           </fieldset>
           <div className="grid grid-cols-2 items-end gap-4">
             <div>
-              <Label htmlFor="product-quantity-type">Quantity type (optional)</Label>
+              <Label htmlFor="product-quantity-type">{isLaddu ? "Quantity type" : "Quantity type (optional)"}</Label>
               <select id="product-quantity-type" className={`mt-1 ${adminSelect}`} value={quantity.type}
+                disabled={isLaddu}
                 onChange={event => setEditedQuantity({ type: event.target.value as Quantity["type"], value: "" })}>
-                <option value="">No quantity</option>
+                {!isLaddu && <option value="">No quantity</option>}
                 <option value="box">Box</option>
-                <option value="weight">Weight</option>
+                {!isLaddu && <option value="weight">Weight</option>}
               </select>
             </div>
             <div>
@@ -211,7 +221,8 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
                 placeholder={quantity.type === "box" ? "e.g. 9" : quantity.type === "weight" ? "e.g. 0.5" : undefined}
                 onChange={event => setEditedQuantity({ type: quantity.type, value: event.target.value })} />
             </div>
-            {!editedQuantity && savedLabel && !quantity.type && <p className="col-span-2 text-sm text-muted-foreground">
+            {isLaddu && pieceCount && Number.isFinite(basePrice) && basePrice > 0 && <p className="col-span-2 text-sm text-muted-foreground">{ladduPiecePriceLabel({ count: pieceCount, price: basePrice })}</p>}
+            {!isLaddu && !editedQuantity && savedLabel && !quantity.type && <p className="col-span-2 text-sm text-muted-foreground">
               Current quantity label: {savedLabel}{" "}
               <button type="button" className="underline" onClick={() => setEditedQuantity({ type: "", value: "" })}>Clear label</button>
             </p>}
@@ -220,9 +231,14 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
             <legend className="px-1 text-sm font-semibold">Additional sizes (optional)</legend>
             <p className="text-xs text-muted-foreground">Set a price for each additional size. Sweetener add-ons apply to every size.</p>
             {packs.map((pack, index) => <div className="grid grid-cols-2 items-end gap-2 rounded-lg border p-2" key={pack.id}>
-              <label className="min-w-0 text-sm">Size label<Input className="mt-1 h-11" value={pack.label} required maxLength={36} placeholder="e.g. 1kg or Box of 16"
-                onChange={event => setPacks(current => current.map(item => item.id === pack.id ? { ...item, label: event.target.value } : item))} /></label>
-              <label className="min-w-0 text-sm">Price (₹)<Input className="mt-1 h-11" type="number" required min="0.01" step="0.01" value={pack.price}
+              <label className="min-w-0 text-sm">{isLaddu ? "Items per box" : "Size label"}<Input className="mt-1 h-11" required maxLength={36}
+                type={isLaddu ? "number" : "text"} min={isLaddu ? 1 : undefined} step={isLaddu ? 1 : undefined}
+                value={isLaddu ? pack.label.replace(/^box of\s+/i, "") : pack.label} placeholder={isLaddu ? "e.g. 16" : "e.g. 1kg or Box of 16"}
+                onChange={event => {
+                  const value = event.target.value;
+                  setPacks(current => current.map(item => item.id === pack.id ? { ...item, label: isLaddu && value ? `Box of ${value}` : value } : item));
+                }} /></label>
+              <label className="min-w-0 text-sm">{isLaddu ? "Price per box (₹)" : "Price (₹)"}<Input className="mt-1 h-11" type="number" required min="0.01" step="0.01" value={pack.price}
                 onChange={event => setPacks(current => current.map(item => item.id === pack.id ? { ...item, price: event.target.value } : item))} /></label>
               <Button type="button" variant="ghost" className="col-span-2 justify-self-start" aria-label={`Remove size ${index + 1}`}
                 onClick={() => setPacks(current => current.filter(item => item.id !== pack.id))}>Remove size</Button>

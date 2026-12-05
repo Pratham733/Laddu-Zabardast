@@ -1,6 +1,5 @@
-export const LADDU_BOX_SIZES = [9, 16] as const;
-
-export type LadduBoxSize = (typeof LADDU_BOX_SIZES)[number];
+import type { LadduBoxSize } from "@/lib/laddu-box-pricing";
+export { LADDU_BOX_SIZES, type LadduBoxSize } from "@/lib/laddu-box-pricing";
 
 export interface LadduBox {
   size: LadduBoxSize;
