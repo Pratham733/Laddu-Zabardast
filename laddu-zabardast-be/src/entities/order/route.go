@@ -14,6 +14,7 @@ func RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/orders", utils.WithBodyAndResponse(CreateOrder)).Methods("POST", "OPTIONS")
 	r.HandleFunc("/orders", user.AdminOnly(utils.WithBodyAndResponse(PatchOrder))).Methods("PATCH", "OPTIONS")
 	r.HandleFunc("/create-order", utils.WithBodyAndResponse(CreateOrder)).Methods("POST", "OPTIONS")
+	r.HandleFunc("/checkout/quote", utils.WithBodyAndResponse(quoteCheckout)).Methods("POST", "OPTIONS")
 	r.HandleFunc("/admin/invoices", user.AdminOnly(listAdminInvoices)).Methods("GET", "OPTIONS")
 	r.HandleFunc("/admin/invoices/export", user.AdminOnlyWithTimeout(exportAdminInvoices, 2*time.Minute)).Methods("POST", "OPTIONS")
 	r.HandleFunc("/generate-invoice", GenerateInvoiceHandler).Methods("GET", "OPTIONS")

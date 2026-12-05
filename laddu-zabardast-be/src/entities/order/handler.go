@@ -14,7 +14,6 @@ import (
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/user"
-	"github.com/Pratham733/laddu-zabardast-be/src/invoicepdf"
 	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -95,19 +94,19 @@ func CreateOrder(w http.ResponseWriter, r *http.Request, req CreateOrderRequestP
 		return nil, errors.New("unsupported payment method")
 	}
 
-	orderItems, total, err := priceOrder(r.Context(), req.Items)
+	orderItems, subtotal, err := priceOrder(r.Context(), req.Items)
 	if err != nil {
 		return nil, err
 	}
-	taxItems := make([]invoicepdf.Item, 0, len(orderItems))
-	for _, line := range orderItems {
-		taxItems = append(taxItems, invoicepdf.Item{Name: line.Name, Category: line.Category, Quantity: line.Quantity, Price: line.Price, InvoiceTax: line.InvoiceTax})
+	pin := req.ShippingDetails.PostalCode
+	if pin == "" {
+		pin = req.ShippingDetails.Zip
 	}
-	gst, validState := invoicepdf.ExclusiveGST(taxItems, req.ShippingDetails.State)
-	if !validState {
-		return nil, errors.New("enter a valid Indian delivery state for GST")
+	quote, err := localCheckoutQuote(orderItems, subtotal, req.ShippingDetails.State, pin)
+	if err != nil {
+		return nil, err
 	}
-	total = (math.Round(total*100) + math.Round(gst*100)) / 100
+	total := float64(quote.TotalPaise) / 100
 	if math.Round(req.TotalAmount*100) != math.Round(total*100) {
 		return nil, errors.New("product prices changed, refresh your cart before placing the order")
 	}
