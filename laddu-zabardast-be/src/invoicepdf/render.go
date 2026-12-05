@@ -245,8 +245,8 @@ func (d *invoiceLayout) itemHeader() {
 	if d.tax.state == sellerStateCode {
 		taxColumn = "GST"
 	}
-	if d.tax.known && d.tax.uniform && !d.tax.missing {
-		taxColumn += " (" + rateLabel(d.tax.rate) + ")"
+	if d.tax.uniform && d.tax.ratesComplete {
+		taxColumn += " (@" + rateLabel(d.tax.rate) + ")"
 	}
 	for i, title := range []string{"S.N.", "Description of Goods / Services", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable Value", taxColumn, "Total"} {
 		textAt(d.page, float64(itemEdges[i]+5), top-16, 8, "F2", ink, title)
@@ -264,7 +264,7 @@ func (d *invoiceLayout) item(index int, item Item) {
 		title = "Item"
 	}
 	details := nonEmpty(title, item.SweetenerLabel)
-	if tax.classified && (!d.tax.uniform || d.tax.missing) {
+	if tax.hasRate && (!d.tax.uniform || !d.tax.ratesComplete) {
 		details = append(details, "GST rate: "+rateLabel(tax.rate))
 	}
 	if item.Box != nil {
@@ -299,8 +299,8 @@ func (d *invoiceLayout) item(index int, item Item) {
 		}
 		if first {
 			hsn, taxable, amount := "-", "-", "-"
-			if item.InvoiceTax.Valid() {
-				hsn = item.InvoiceTax.HSN
+			if tax.hsn != "" {
+				hsn = tax.hsn
 			}
 			if tax.classified {
 				taxable, amount = paiseLabel(tax.net), paiseLabel(tax.tax)
@@ -409,11 +409,11 @@ func (d *invoiceLayout) totals(ord Document) {
 	if d.tax.missing {
 		rows = append(rows, totalRow{"Amount pending GST details", paiseLabel(d.tax.unclassified)})
 	}
-	label := func(name string, rate float64, applies bool) string {
-		if d.tax.known && d.tax.uniform && applies {
-			return name + " @ " + rateLabel(rate)
+	label := func(name, abbreviation string, rate float64) string {
+		if d.tax.uniform && d.tax.ratesComplete {
+			return name + " - " + abbreviation + " (@" + rateLabel(rate) + ")"
 		}
-		return name
+		return name + " (" + abbreviation + ")"
 	}
 	value := func(amount int64) string {
 		if d.tax.known {
@@ -421,11 +421,10 @@ func (d *invoiceLayout) totals(ord Document) {
 		}
 		return "-"
 	}
-	local := d.tax.state == sellerStateCode
 	rows = append(rows, []totalRow{
-		{label("Integrated GST (IGST)", d.tax.rate, !local), value(d.tax.igst)},
-		{label("Central GST (CGST)", d.tax.rate/2, local), value(d.tax.cgst)},
-		{label("State GST (SGST)", d.tax.rate/2, local), value(d.tax.sgst)},
+		{label("Integrated GST", "IGST", d.tax.rate), value(d.tax.igst)},
+		{label("Central GST", "CGST", d.tax.rate/2), value(d.tax.cgst)},
+		{label("State GST", "SGST", d.tax.rate/2), value(d.tax.sgst)},
 		{"Round Off", paiseLabel(d.tax.roundOff)},
 		{"Invoice Total (INR)", invoiceMoney(ord.TotalAmount)},
 	}...)

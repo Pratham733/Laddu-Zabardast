@@ -12,15 +12,13 @@ import (
 )
 
 func TestInvoiceTaxMatchesExample(t *testing.T) {
-	rate := 5.0
 	order := Document{
 		ShippingDetails: Shipping{State: "Maharashtra"},
-		Items: []Item{{Name: "Assorted Laddu Box of 16", Quantity: 56, Price: 945,
-			InvoiceTax: &invoicetax.Classification{HSN: "17049020", GSTRate: &rate}}},
-		TotalAmount: 52920,
+		Items:           []Item{{Name: "ASSORTED LADDU BOX OF 16 (With Carry Bags)", Quantity: 56, Price: 945}},
+		TotalAmount:     52920,
 	}
 	tax := calculateTax(order)
-	if tax.net != 5040000 || tax.igst != 252000 || tax.cgst != 0 || tax.sgst != 0 || tax.lines[0].unitNet != 90000 {
+	if tax.net != 5040000 || tax.igst != 252000 || tax.cgst != 0 || tax.sgst != 0 || tax.lines[0].unitNet != 90000 || tax.lines[0].hsn != "17049020" {
 		t.Fatalf("incorrect interstate breakdown: %+v", tax)
 	}
 	pdf := Render(order, Metadata{Number: "20261204000001", IssuedAt: time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)})
@@ -32,7 +30,8 @@ func TestInvoiceTaxMatchesExample(t *testing.T) {
 			_ = stream.Close()
 		}
 	}
-	for _, expected := range []string{"17049020", "27 - Maharashtra", "50,400.00", "2,520.00", "52,920.00", `IGST \(5%\)`} {
+	for _, expected := range []string{"17049020", "27 - Maharashtra", "50,400.00", "2,520.00", "52,920.00",
+		`Integrated GST - IGST \(@5%\)`, `Central GST - CGST \(@2.5%\)`, `State GST - SGST \(@2.5%\)`} {
 		if !bytes.Contains(contents.Bytes(), []byte(expected)) {
 			t.Errorf("invoice PDF is missing %q", expected)
 		}
@@ -41,6 +40,17 @@ func TestInvoiceTaxMatchesExample(t *testing.T) {
 	tax = calculateTax(order)
 	if tax.net != 5040000 || tax.cgst != 126000 || tax.sgst != 126000 || tax.igst != 0 {
 		t.Fatalf("incorrect within-state breakdown: %+v", tax)
+	}
+	order.ShippingDetails.State = ""
+	tax = calculateTax(order)
+	if tax.known || !tax.ratesComplete || tax.rate != 5 || tax.lines[0].hsn != "17049020" {
+		t.Fatalf("the saved rates and code should display while tax allocation is pending: %+v", tax)
+	}
+	zero := 0.0
+	order.Items[0].InvoiceTax = &invoicetax.Classification{HSN: "2106", GSTRate: &zero}
+	tax = calculateTax(order)
+	if tax.rate != 0 || tax.lines[0].hsn != "2106" {
+		t.Fatalf("a configured classification must take precedence: %+v", tax)
 	}
 }
 

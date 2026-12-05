@@ -29,6 +29,7 @@ func RegisterRoutes(r *mux.Router) {
 	})).Methods("GET", "OPTIONS")
 	r.HandleFunc("/storefront/settings", utils.WithResponse(getSettings)).Methods("GET", "OPTIONS")
 	r.HandleFunc("/storefront/settings", user.AdminOnly(utils.WithBodyAndResponse(saveSettings))).Methods("PUT", "OPTIONS")
+	r.HandleFunc("/storefront/enquiries", submitEnquiry).Methods("POST", "OPTIONS")
 	r.HandleFunc("/delivery/quote", utils.WithResponse(localDeliveryQuote)).Methods("GET", "OPTIONS")
 }
 
