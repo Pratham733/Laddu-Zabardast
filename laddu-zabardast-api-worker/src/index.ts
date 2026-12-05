@@ -6,7 +6,10 @@ import { shoppingRoute } from "./shopping";
 import { Env, RequestError } from "./common";
 import { accountRoute } from "./accounts";
 import { deliveryRoute } from "./delivery";
-async function packets(statement: D1PreparedStatement): Promise<unknown[]> {
+import { storefrontContactRoute } from "./storefront-contact";
+import { getLadduBoxPack } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
+import type { Product } from "./shopping";
+async function packets<T = unknown>(statement: D1PreparedStatement): Promise<T[]> {
   const { results } = await statement.all<{ packet: string }>();
   return results.map((row) => JSON.parse(row.packet));
 }
@@ -19,6 +22,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
 
   const { pathname, searchParams } = new URL(request.url);
+  const contact = await storefrontContactRoute(request, env, pathname);
+  if (contact) return contact;
   const delivery = await deliveryRoute(request, env, pathname);
   if (delivery) return delivery;
   const google = await googleRoute(request, env, pathname);
@@ -62,14 +67,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
       );
     case "/add-product":
     case "/products": {
-      const category = searchParams.get("category");
+      const boxedLaddus = searchParams.get("pack") === "box";
+      const category = boxedLaddus ? "laddu" : searchParams.get("category");
       const query =
         category && category !== "all"
           ? env.DB.prepare(
               "SELECT packet FROM products WHERE category=? ORDER BY rowid"
             ).bind(category)
           : env.DB.prepare("SELECT packet FROM products ORDER BY rowid");
-      return Response.json({ products: await packets(query) });
+      const products = await packets<Product>(query);
+      return Response.json({ products: boxedLaddus ? products.filter(product => product.available && getLadduBoxPack(product)) : products });
     }
     case "/products/search": {
       const q = searchParams.get("q")?.trim();

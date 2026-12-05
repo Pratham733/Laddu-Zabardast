@@ -2,6 +2,7 @@ import { imageSize } from "image-size";
 import { readInvoiceTax } from "./invoice-tax";
 import { currentUser, UserRow, userView } from "./accounts";
 import { Env, payload, RequestError, str } from "./common";
+import { boxPieceCount } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
 
 type Fields = Record<string, unknown>;
 function money(v: unknown) {
@@ -32,7 +33,7 @@ function details(raw: unknown) {
   return fields;
 }
 
-function productPacket(id: string, body: Fields) {
+function productPacket(id: string, body: Fields, previous?: Fields) {
   const name = str(body.name),
     category = str(body.category),
     imageUrl = str(body.imageUrl),
@@ -91,6 +92,16 @@ function productPacket(id: string, body: Fields) {
     labels.add(normalized);
     return { id: packId, label, price: packPrice };
   });
+  if (category === "laddu") {
+    const priorPacks = Array.isArray(previous?.packSizes) ? previous.packSizes : [];
+    const sameMeasurement = previous?.category === category && str(previous.weight) === weight &&
+      priorPacks.length === packSizes.length && packSizes.every((pack, index) => pack.label === str(priorPacks[index]?.label));
+    if (!sameMeasurement) {
+      const counts = [boxPieceCount(weight), ...packSizes.map(pack => boxPieceCount(pack.label))];
+      if (counts.some(count => count === undefined)) throw new RequestError("Enter a laddu count for each box size");
+      if (new Set(counts).size !== counts.length) throw new RequestError("Each box size needs a different laddu count");
+    }
+  }
   return {
     id,
     _id: id,
@@ -239,10 +250,8 @@ export async function adminRoute(request: Request, env: Env, path: string) {
         .bind(JSON.stringify(saved))
         .run();
     } else if (method === "PUT" && id && original) {
-      saved = productPacket(id, {
-        ...JSON.parse(original),
-        ...(await payload(request)),
-      });
+      const previous = JSON.parse(original);
+      saved = productPacket(id, { ...previous, ...(await payload(request)) }, previous);
       const result = await env.DB.prepare(
         "UPDATE products SET packet=? WHERE id=? AND packet=?"
       )

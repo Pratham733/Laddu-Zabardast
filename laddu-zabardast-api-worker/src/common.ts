@@ -26,14 +26,27 @@ export class RequestError extends Error {
 }
 
 export async function payload(
-  request: Request
+  request: Request,
+  maxBytes?: number
 ): Promise<Record<string, unknown>> {
   try {
-    const body: unknown = await request.json();
+    let reader: Request | Response = request;
+    if (maxBytes !== undefined && request.body) {
+      let bytes = 0;
+      const limited = request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          bytes += chunk.byteLength;
+          if (bytes > maxBytes) throw new RequestError("Request body is too large", 413);
+          controller.enqueue(chunk);
+        },
+      }));
+      reader = new Response(limited);
+    }
+    const body: unknown = await reader.json();
     if (body && typeof body === "object" && !Array.isArray(body))
       return body as Record<string, unknown>;
-  } catch {
-    /* Match the Go API's invalid-body response. */
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
   }
   throw new RequestError("Invalid request body");
 }
@@ -59,12 +72,14 @@ export async function sendEmail(
   to: string,
   subject: string,
   text: string,
-  attachments?: { filename: string; content: string }[]
+  attachments?: { filename: string; content: string }[],
+  replyTo = env.ORDER_EMAIL_REPLY_TO
 ): Promise<void> {
   if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_FROM)
     throw new Error("Mail is not configured");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: "Bearer " + env.RESEND_API_KEY,
       "Content-Type": "application/json",
@@ -75,7 +90,7 @@ export async function sendEmail(
       to: [to],
       subject,
       text,
-      reply_to: env.ORDER_EMAIL_REPLY_TO,
+      reply_to: replyTo,
       attachments,
     }),
   });
