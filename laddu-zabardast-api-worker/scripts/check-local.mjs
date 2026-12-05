@@ -14,7 +14,7 @@ const harness = createTestHarness({
         GOOGLE_CALLBACK_URL: "https://api.example.com/auth/google/callback",
         GOOGLE_WEB_ORIGIN: "https://ladduzabardast.com.de",
       },
-      secrets: { GOOGLE_CLIENT_SECRET: "test-only" },
+      secrets: { GOOGLE_CLIENT_SECRET: "test-only", RESEND_API_KEY: "" },
     },
     {
       configPath: "./wrangler.diagnostics.jsonc",
@@ -116,6 +116,18 @@ try {
     400
   );
   const auth = { Authorization: "Bearer " + session };
+
+  const enquiry = {
+    requestId: randomUUID(), name: "Sample Buyer", email: "buyer@example.com",
+    phone: "+91 9876543210", message: "Do you make gift boxes?",
+  };
+  assert.equal((await postJson("/storefront/enquiries", { ...enquiry, phone: "123" })).status, 400);
+  assert.equal((await postJson("/storefront/enquiries", { ...enquiry, message: "a".repeat(32_000) })).status, 413);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await postJson("/storefront/enquiries", enquiry)).status, 503);
+  }
+  assert.equal((await postJson("/storefront/enquiries", enquiry)).status, 429);
+  console.log("Storefront enquiry validation and rate limit passed");
   assert.equal((await api.fetch("/profile", { headers: auth })).status, 200);
   assert.equal(
     (
@@ -235,34 +247,60 @@ try {
     (await postJson("/products/create", { name: "new" }, other.token)).status,
     403
   );
+  const invalidLaddu = await postJson("/products/create", {
+    name: "Laddu by weight", category: "laddu", price: 300, weight: "0.5kg", imageUrl: "/example.jpg",
+  }, session);
+  assert.equal(invalidLaddu.status, 400);
   const created = await postJson(
     "/products/create",
     {
       name: "Besan",
       category: "laddu",
-      price: 80,
+      price: 900,
+      weight: "Box of 9",
       imageUrl: "/example.jpg",
-      sweetenerPrices: { honey: 85 },
+      packSizes: [{ id: "sixteen", label: "Box of 16", price: 1440 }],
+      sweetenerPrices: { honey: 970 },
     },
     session
   );
   assert.equal(created.status, 201);
   const newId = (await created.json()).product.id;
+  const coconutResponse = await postJson("/products/create", {
+    name: "Coconut", category: "laddu", price: 750, weight: "Box of 9", imageUrl: "/example.jpg",
+  }, session);
+  assert.equal(coconutResponse.status, 201);
+  const coconutId = (await coconutResponse.json()).product.id;
+  const boxCatalog = await (await api.fetch("/products?category=laddu&pack=box")).json();
+  assert.deepEqual(boxCatalog.products.map(product => product.id), [newId, coconutId]);
   const custom = {
     ...order,
     requestId: randomUUID(),
-    totalAmount: 720,
+    totalAmount: 850,
     items: [
       {
-        box: { size: 9, items: [{ productId: newId, quantity: 9 }] },
+        box: { size: 9, items: [{ productId: newId, quantity: 6 }, { productId: coconutId, quantity: 3 }] },
         quantity: 1,
       },
     ],
   };
-  assert.equal(
-    (await postJson("/create-order", custom, other.token)).status,
-    201
-  );
+  const mixedOrder = await postJson("/create-order", custom, other.token);
+  assert.equal(mixedOrder.status, 201, await mixedOrder.clone().text());
+  assert.equal((await mixedOrder.json()).order.items[0].price, 850);
+  const withCustomBox = (size, items, totalAmount) => ({
+    ...custom, requestId: randomUUID(), totalAmount, items: [{ quantity: 1, box: { size, items } }],
+  });
+  const largeOrder = await postJson("/create-order", withCustomBox(16, [
+    { productId: newId, quantity: 13 }, { productId: coconutId, quantity: 3 },
+  ], 1420), other.token);
+  assert.equal(largeOrder.status, 201, await largeOrder.clone().text());
+  for (const [size, types] of [[9, 4], [16, 5]]) {
+    const items = Array.from({ length: types }, (_, index) => ({ productId: `type-${index}`, quantity: index ? 1 : size - types + 1 }));
+    const tooMany = await postJson("/create-order", withCustomBox(size, items, 0), other.token);
+    assert.equal(tooMany.status, 400);
+    assert.match(await tooMany.text(), new RegExp(`at most ${types - 1} types`));
+  }
+  assert.equal((await postJson("/create-order", withCustomBox(9, [{ productId: "p1", quantity: 9 }], 360), other.token)).status, 400);
   assert.equal(
     (
       await postJson(
@@ -357,7 +395,7 @@ try {
   const addonProduct = await postJson("/products/create", {
     name: "Sweetener add-ons", category: "laddu", price: 1000, imageUrl: "/example.jpg",
     sweetenerAddOns: { jaggery: 30, honey: 70 },
-    weight: "0.5kg", packSizes: [{ id: "one-kg", label: "1kg", price: 1300 }],
+    weight: "Box of 9", packSizes: [{ id: "sixteen", label: "Box of 16", price: 1300 }],
     invoiceTax: { hsn: "17049020", gstRate: 5 },
   }, session);
   assert.equal(addonProduct.status, 201, await addonProduct.clone().text());
@@ -365,13 +403,14 @@ try {
   assert.deepEqual(addon.sweetenerPrices, { standard: 1000, jaggery: 1030, honey: 1070 });
   const absolutePrices = await postJson("/products/create", {
     name: "Sweeteners with full prices", category: "laddu", price: 1000, imageUrl: "/example.jpg",
+    weight: "Box of 9",
     sweetenerPrices: { standard: 1000, jaggery: 1030, honey: 1070 },
   }, session);
   assert.equal(absolutePrices.status, 201, await absolutePrices.clone().text());
   assert.deepEqual((await absolutePrices.json()).product.sweetenerPrices, addon.sweetenerPrices);
   const sizeItems = [
     { productId: addon.id, quantity: 1, sweetener: "honey" },
-    { productId: addon.id, packId: "one-kg", quantity: 1, sweetener: "honey" },
+    { productId: addon.id, packId: "sixteen", quantity: 1, sweetener: "honey" },
   ];
   const sizedCart = await api.fetch("/cart/" + user.id, {
     method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ items: sizeItems }),
@@ -380,7 +419,7 @@ try {
   const { items: sizedLines } = await (await api.fetch("/cart/" + user.id, { headers: auth })).json();
   assert.deepEqual(sizedLines.map(line => line.price), [1070, 1370]);
   assert.notEqual(sizedLines[0].id, sizedLines[1].id);
-  assert.match(sizedLines[1].name, /\(1kg\)$/);
+  assert.match(sizedLines[1].name, /\(Box of 16\)$/);
   const withSizes = {
     ...order, requestId: randomUUID(), totalAmount: 2440,
     shippingDetails: { ...order.shippingDetails, postalCode: "110001" }, items: sizeItems,
@@ -390,8 +429,8 @@ try {
   assert.equal(sizedOrder.status, 201, await sizedOrder.clone().text());
   const { orderId: sizedId } = await sizedOrder.json();
   const { order: sizedSnapshot } = await (await api.fetch("/orders/" + sizedId, { headers: auth })).json();
-  assert.equal(sizedSnapshot.items[1].packId, "one-kg");
-  assert.match(sizedSnapshot.items[1].name, /\(1kg\)$/);
+  assert.equal(sizedSnapshot.items[1].packId, "sixteen");
+  assert.match(sizedSnapshot.items[1].name, /\(Box of 16\)$/);
   assert.deepEqual(sizedSnapshot.items[1].invoiceTax, { hsn: "17049020", gstRate: 5 });
   const changedTax = await api.fetch("/products/edit/" + addon.id, {
     method: "PUT", headers: { ...auth, "Content-Type": "application/json" },
@@ -403,7 +442,7 @@ try {
   assert.equal(JSON.parse(storedInvoice).items[1].invoiceTax.gstRate, 5);
   const sizedReorder = await postJson("/orders/" + sizedId + "/reorder", { requestId: randomUUID() }, session);
   assert.equal(sizedReorder.status, 200);
-  assert.ok((await sizedReorder.json()).items.some(line => line.packId === "one-kg" && line.price === 1370));
+  assert.ok((await sizedReorder.json()).items.some(line => line.packId === "sixteen" && line.price === 1370));
   const pricedOrder = {
     ...order, requestId: randomUUID(), totalAmount: 1145,
     shippingDetails: { ...order.shippingDetails, postalCode: "110001" },
