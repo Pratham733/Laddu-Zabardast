@@ -6,7 +6,7 @@ import { WishlistProvider } from "@/context/wishlist-context";
 import { ThemeProvider } from "@/context/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { Navbar } from "./navbar";
-import { StoreContactLinks } from "./store-contact";
+import { ContactFooter } from "./contact-footer";
 import { BackgroundLaddu } from "@/components/animations/BackgroundLaddu";
 import {
   createTheme,
@@ -142,11 +142,8 @@ export function ClientLayout({ children }: ClientLayoutProps) {
                   <main className={`flex-1 container mx-auto relative ${hasCheckoutBar ? "z-20" : "z-10"} ${isAccountPage ? "px-4 py-8" : "px-0 py-4 sm:px-4 sm:py-8"}`}>
                     {children}
                   </main>
-                  <footer id="store-contact" className="relative z-10 mt-auto scroll-mt-20 px-4 py-4 text-center text-sm text-muted-foreground">
-                    {!isAccountPage && <div className="mb-2">
-                      <p className="font-semibold text-foreground">Contact Laddu Zabardast</p>
-                      <StoreContactLinks />
-                    </div>}
+                  <footer id="store-contact" className={`relative z-10 mt-auto scroll-mt-20 px-4 py-5 text-center text-sm text-muted-foreground ${hasCheckoutBar ? "pb-24 lg:pb-5" : ""}`}>
+                    <ContactFooter />
                     <nav aria-label="Privacy and account links" className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
                       <Link to="/privacy-policy" className="underline underline-offset-4">Privacy policy</Link>
                       <Link to="/delete-account" className="underline underline-offset-4">Account deletion</Link>

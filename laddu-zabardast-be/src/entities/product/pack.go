@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +15,67 @@ type PackSize struct {
 }
 
 var packIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
+var boxLabelPattern = regexp.MustCompile(`(?i)^box of\s+(\d+)$`)
+
+func BoxPieceCount(label string) int {
+	match := boxLabelPattern.FindStringSubmatch(strings.TrimSpace(label))
+	if match == nil {
+		return 0
+	}
+	count, err := strconv.Atoi(match[1])
+	if err != nil || count > 1<<53-1 {
+		return 0
+	}
+	return count
+}
+
+// BoxPack returns the matching box size, or the smallest listed box.
+func (p Product) BoxPack(preferredCount int) (count int, price float64) {
+	if p.Category != string(TypeLaddu) {
+		return 0, 0
+	}
+	if pieces := BoxPieceCount(p.Weight); pieces > 0 && validPrice(p.Price) {
+		count, price = pieces, p.Price
+	}
+	if count == preferredCount && count > 0 {
+		return count, price
+	}
+	for _, size := range p.PackSizes {
+		pieces := BoxPieceCount(size.Label)
+		if pieces == 0 || !validPrice(size.Price) {
+			continue
+		}
+		if pieces == preferredCount {
+			return pieces, size.Price
+		}
+		if count == 0 || pieces < count {
+			count, price = pieces, size.Price
+		}
+	}
+	return count, price
+}
+
+func validateLadduMeasurement(category, label string, sizes []PackSize) error {
+	if category != string(TypeLaddu) {
+		return nil
+	}
+	primary := BoxPieceCount(label)
+	if primary == 0 {
+		return fmt.Errorf("enter a laddu count for each box size")
+	}
+	counts := map[int]bool{primary: true}
+	for _, size := range sizes {
+		count := BoxPieceCount(size.Label)
+		if count == 0 {
+			return fmt.Errorf("enter a laddu count for each box size")
+		}
+		if counts[count] {
+			return fmt.Errorf("each box size needs a different laddu count")
+		}
+		counts[count] = true
+	}
+	return nil
+}
 
 func validatePackSizes(sizes []PackSize) error {
 	if len(sizes) > 20 {

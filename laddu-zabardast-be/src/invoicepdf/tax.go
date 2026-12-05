@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 )
 
 // The supplied invoice header identifies the seller in Uttar Pradesh.
@@ -46,6 +48,8 @@ func stateCode(value string) string {
 }
 
 type lineTax struct {
+	hsn        string
+	hasRate    bool
 	classified bool
 	rate       float64
 	unitNet    int64
@@ -60,6 +64,7 @@ type invoiceTax struct {
 	net, unclassified, igst int64
 	cgst, sgst, roundOff    int64
 	known, missing, uniform bool
+	ratesComplete           bool
 	rate                    float64
 }
 
@@ -73,8 +78,9 @@ func includedTax(gross int64, rate float64, local bool) int64 {
 }
 
 func calculateTax(order Document) invoiceTax {
-	result := invoiceTax{state: stateCode(order.ShippingDetails.State), uniform: true}
+	result := invoiceTax{state: stateCode(order.ShippingDetails.State), uniform: true, ratesComplete: len(order.Items) > 0}
 	var subtotal, apportioned, runningGross int64
+	firstRate := true
 	for _, item := range order.Items {
 		subtotal += moneyPaise(item.Price) * int64(item.Quantity)
 	}
@@ -87,18 +93,25 @@ func calculateTax(order Document) invoiceTax {
 			gross += share - apportioned
 			apportioned = share
 		}
-		line := lineTax{gross: gross, unitNet: moneyPaise(item.Price)}
-		if result.state != "" && item.InvoiceTax.Valid() {
-			line.classified, line.rate = true, *item.InvoiceTax.GSTRate
+		classification := invoicetax.ForInvoiceItem(item.InvoiceTax, item.Name)
+		line := lineTax{hsn: classification.HSNCode(), gross: gross, unitNet: moneyPaise(item.Price)}
+		if classification.Valid() {
+			line.hasRate, line.rate = true, *classification.GSTRate
+			if firstRate {
+				result.rate = line.rate
+				firstRate = false
+			} else if result.rate != line.rate {
+				result.uniform = false
+			}
+		} else {
+			result.ratesComplete = false
+		}
+		if result.state != "" && line.hasRate {
+			line.classified = true
 			local := result.state == sellerStateCode
 			line.tax = includedTax(gross, line.rate, local)
 			line.net = gross - line.tax
 			line.unitNet -= includedTax(line.unitNet, line.rate, local)
-			if !result.known {
-				result.rate = line.rate
-			} else if result.rate != line.rate {
-				result.uniform = false
-			}
 			result.known = true
 			result.net += line.net
 			if local {
