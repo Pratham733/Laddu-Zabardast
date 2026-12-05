@@ -178,7 +178,7 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
           </div>
           <fieldset className="space-y-2 rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">Invoice tax details</legend>
-            <p className="text-xs text-muted-foreground">Enter the tax classification for this product. Listed prices include any GST you set here.</p>
+            <p className="text-xs text-muted-foreground">GST is added at checkout. {isLaddu ? "Laddus use HSN 21069099 and 5% GST when both fields are blank." : "Set the applicable HSN/SAC and GST rate for this product."}</p>
             <div className="grid grid-cols-2 items-end gap-3">
               <div className="min-w-0"><Label htmlFor="product-hsn">HSN/SAC code</Label><Input id="product-hsn" className="mt-1 h-11" inputMode="numeric" maxLength={8}
                 value={hsn} onChange={event => setHSN(event.target.value)} /></div>

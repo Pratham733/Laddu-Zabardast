@@ -22,6 +22,7 @@ import { cartLineInput } from "@/packets/cart";
 import { SweetenerSelect } from "@/components/sweetener-select";
 import { priceProductLine, sweetenerOptions } from "@/lib/sweeteners";
 import { formatMoney } from "@/lib/store-display";
+import { calculateCheckoutGST, gstStateCode, invoiceTaxForProduct } from "@/lib/invoice-gst";
 import { BoxContents } from "@/components/box-contents";
 import { createOrder } from "@/routes/orders";
 import { getAddresses, saveAddress } from "@/routes/address";
@@ -112,8 +113,6 @@ export default function CheckoutPage() {
   const [addressError, setAddressError] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
   const chosenAddress = savedAddresses.find((address) => address.id === selectedAddress);
-  const [savedPhones, setSavedPhones] = useState<string[]>([]);
-  const [selectedPhone, setSelectedPhone] = useState(user?.phone ? "profile" : "new"); // 'profile' or 'new'
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "cod">("cod");
 
   useEffect(() => {
@@ -163,10 +162,6 @@ export default function CheckoutPage() {
     return () => { active = false; };
   }, [userId]);
 
-  useEffect(() => {
-    setSavedPhones(user?.phone ? [user.phone] : []);
-  }, [user?.phone]);
-
   const form = useForm<FormSchema>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -184,16 +179,22 @@ export default function CheckoutPage() {
   const pin = form.watch("postalCode").trim();
   const estimate = useDeliveryQuote(pin, subtotal);
   const { quote } = estimate;
-  const total = (Math.round(subtotal * 100) + Math.round((quote?.deliveryFee ?? 0) * 100) -
-    Math.round((quote?.orderDiscount ?? 0) * 100)) / 100;
-  const displayedTotal = quote?.serviceable ? `₹${total.toFixed(2)}` : "—";
+  const stateCode = gstStateCode(form.watch("state"));
+  const gst = quote?.serviceable && stateCode ? calculateCheckoutGST(orderItems, stateCode, quote.deliveryFee, quote.orderDiscount) : undefined;
+  const total = gst ? gst.totalPaise / 100 : 0;
+  const displayedTotal = gst ? `₹${total.toFixed(2)}` : "—";
   const deliveryAmount = quote?.serviceable
     ? quote.deliveryFee ? `₹${quote.deliveryFee.toFixed(2)}` : "Free"
     : estimate.loading ? "Checking…" : quote || estimate.failed ? "Unavailable" : "Enter PIN code";
   const deliveryStatus = estimate.loading ? "Checking delivery…"
     : quote && !quote.serviceable ? "Delivery is unavailable for this PIN code."
-    : !quote ? "Enter a six-digit PIN code to check delivery." : "";
-  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !quote?.serviceable;
+    : !quote ? "Enter a six-digit PIN code to check delivery." : !stateCode ? "Enter your delivery state to calculate GST." : "";
+  const gstRows = gst ? [
+    { label: "Integrated GST (IGST)", paise: gst.igstPaise },
+    { label: "Central GST (CGST)", paise: gst.cgstPaise },
+    { label: "State GST (SGST)", paise: gst.sgstPaise },
+  ].filter(row => row.paise > 0) : [];
+  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !gst;
 
   // Update default values if user loads after form init
   useEffect(() => {
@@ -219,16 +220,21 @@ export default function CheckoutPage() {
     form.setValue("address", address?.street ?? "");
     form.setValue("city", address?.city ?? "");
     form.setValue("state", address?.state ?? "");
+    form.setValue("phone", address?.phone || user?.phone || "");
     form.setValue("postalCode", address?.postalCode ?? "");
     form.setValue("country", address?.country ?? "");
-    form.clearErrors(["address", "city", "state", "postalCode", "country"]);
-  }, [selectedAddress, chosenAddress, form]);
+    form.clearErrors(["address", "city", "state", "postalCode", "country", "phone"]);
+  }, [selectedAddress, chosenAddress, form, user?.phone]);
 
   const handleSaveAddress = async () => {
     const values = form.getValues();
+    if (!gstStateCode(values.state)) {
+      setAddressError("Enter a valid Indian state or union territory.");
+      return;
+    }
     const parsed = addressSchema.safeParse({
       street: values.address.trim(), city: values.city.trim(), state: values.state?.trim() ?? "",
-      postalCode: values.postalCode.trim(), country: values.country.trim(),
+      postalCode: values.postalCode.trim(), country: values.country.trim(), phone: values.phone,
     });
     if (!parsed.success) {
       setAddressError(parsed.error.issues[0]?.message ?? "Enter a complete address.");
@@ -237,25 +243,16 @@ export default function CheckoutPage() {
     setSavingAddress(true);
     setAddressError("");
     try {
-      const { addresses, addressId } = await saveAddress(parsed.data);
+      const { addresses, addressId } = await saveAddress({ ...chosenAddress, ...parsed.data });
       setSavedAddresses(addresses);
       setSelectedAddress(addressId);
-      toast({ title: "Address saved" });
+      toast({ title: chosenAddress ? "Mobile number saved" : "Address saved" });
     } catch (error) {
       setAddressError(error instanceof Error ? error.message : "Could not save the address.");
     } finally {
       setSavingAddress(false);
     }
   };
-
-  // Effect to update phone field when selectedPhone changes
-  useEffect(() => {
-    if (selectedPhone === "profile" && savedPhones.length > 0) {
-      form.setValue("phone", savedPhones[0] ?? "");
-    } else if (selectedPhone === "new") {
-      form.setValue("phone", "");
-    }
-  }, [selectedPhone, savedPhones, form]);
 
   const onSubmit = async (data: FormSchema) => {
     if (!user) {
@@ -267,7 +264,7 @@ export default function CheckoutPage() {
       router.push(`/login?redirect=/checkout`);
       return;
     }
-    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable || !quote?.serviceable) return;
+    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable || !quote?.serviceable || !gst) return;
     setIsProcessing(true);
     setSubmitError("");
 
@@ -291,7 +288,8 @@ export default function CheckoutPage() {
         const changed = synced.length !== orderItems.length || synced.some((line, index) => {
           const previous = orderItems[index];
           return previous.id !== line.id || previous.quantity !== line.quantity ||
-            Math.round(previous.price * 100) !== Math.round(line.price * 100);
+            Math.round(previous.price * 100) !== Math.round(line.price * 100) ||
+            invoiceTaxForProduct(previous.invoiceTax, previous.category)?.gstRate !== invoiceTaxForProduct(line.invoiceTax, line.category)?.gstRate;
         });
         if (changed) throw new Error("Your cart changed. Review the updated prices before placing the order.");
       }
@@ -381,6 +379,7 @@ export default function CheckoutPage() {
               {!!quote?.orderDiscount && <Row className="justify-between w-full">
                 <span>{quote.offerTitle || "Discount"}</span><span>−₹{quote.orderDiscount.toFixed(2)}</span>
               </Row>}
+              {gstRows.map(({ label, paise }) => <Row key={label} className="justify-between w-full gap-2"><span>{label}</span><span>{formatMoney(paise / 100)}</span></Row>)}
               <Separator />
               <Row className="justify-between w-full font-bold text-lg">
                 <span>Total</span>
@@ -438,61 +437,14 @@ export default function CheckoutPage() {
                         </FormItem>
                       )}
                     />
-                    <FormItem className="mb-3 sm:mb-4">
-                      <FormLabel className="text-sm sm:text-base">
-                        Select Mobile Number
-                      </FormLabel>
-                      <Select
-                        onValueChange={(value) => setSelectedPhone(value)}
-                        defaultValue={selectedPhone}
-                        disabled={isProcessing}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="select-trigger w-full">
-                            <SelectValue
-                              placeholder="Choose a saved number or add new"
-                              className="select-value w-full"
-                            />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem
-                            value="profile"
-                            className="flex items-center h-12 px-4 text-base"
-                          >
-                            {savedPhones.length > 0
-                              ? savedPhones[0]
-                              : "No saved number"}
-                          </SelectItem>
-                          <SelectItem
-                            value="new"
-                            className="flex items-center h-12 px-4 text-base"
-                          >
-                            Add New Number
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                    {selectedPhone === "new" && (
-                      <FormField
-                        control={form.control}
-                        name="phone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Phone Number</FormLabel>
-                            <FormControl>
-                              <Input
-                                type="tel"
-                                placeholder="+919999999999"
-                                {...field}
-                                disabled={isProcessing}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    )}
+                    <FormField control={form.control} name="phone" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Mobile number</FormLabel>
+                        <FormControl><Input type="tel" autoComplete="tel" placeholder="+919999999999"
+                          {...field} disabled={isProcessing || savingAddress || addressLoading} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
                   </Box>
 
                   {/* Address Selection Dropdown */}
@@ -604,19 +556,24 @@ export default function CheckoutPage() {
                   </Box>
 
                   <DeliveryEstimate pin={pin} subtotal={subtotal} {...estimate} />
-                  {selectedAddress === "new" && (
+                  {(selectedAddress === "new" || (chosenAddress && !gstStateCode(chosenAddress.state))) && (
                     <div className="flex flex-wrap items-end gap-3">
                       <FormField control={form.control} name="state" render={({ field }) => (
                         <FormItem>
                           <FormLabel>State</FormLabel>
-                          <FormControl><Input {...field} value={field.value ?? ""} disabled={isProcessing || savingAddress} /></FormControl>
+                          <FormControl><Input {...field} autoComplete="address-level1" placeholder="e.g. Uttar Pradesh" disabled={isProcessing || savingAddress} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
-                      <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
+                      {selectedAddress === "new" && <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
                         {savingAddress ? "Saving address…" : "Save address"}
-                      </Button>
+                      </Button>}
                     </div>
+                  )}
+                  {chosenAddress && form.watch("phone").trim() !== (chosenAddress.phone ?? "") && (
+                    <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
+                      {savingAddress ? "Saving mobile number…" : "Save mobile number for this address"}
+                    </Button>
                   )}
                   {addressError && <p role="alert" className="text-sm text-destructive">{addressError}</p>}
 
