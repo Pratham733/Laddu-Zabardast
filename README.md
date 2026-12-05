@@ -12,7 +12,7 @@ An authentic, modern e-commerce platform dedicated to handcrafted Indian artisan
 
 ## Try the storefront
 
-[Open the live storefront](https://ladduzabardast.com.de/) · [Download the Android APK](downloads/Laddu-Zabardast.apk?raw=true)
+[Open the live storefront](https://ladduzabardast.com.de/) · [Download the Android APK](https://raw.githubusercontent.com/Pratham733/Laddu-Zabardast/refs/heads/main/downloads/Laddu-Zabardast.apk)
 
 The Android test build connects to the live storefront API. Download and open the APK on an Android device, then follow the installation prompt.
 
