@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
         </CardHeader>
         <CardContent className="prose dark:prose-invert max-w-none space-y-4">
           <p>
-            <strong>Last updated <time dateTime="2026-11-29">29 November 2026</time></strong>
+            <strong>Last updated <time dateTime="2026-12-04">4 December 2026</time></strong>
           </p>
           <p>
             This policy explains how Laddu Zabardast handles personal information in its mobile app and online storefront.
@@ -21,7 +21,8 @@ export default function PrivacyPolicyPage() {
             When you register or place an order, we collect information such as your name, email address,
             phone number, delivery address, order details, and selected payment method. If you sign in with Google,
             we receive your Google account identifier and basic profile details to sign you in.
-            We also collect the reviews you submit. Our service logs may include technical information such as
+            We also collect the reviews you submit. If you send an enquiry, we use the name, email address, phone number,
+            and message you provide to respond. Our service logs may include technical information such as
             your IP address and browser or device details.
           </p>
 

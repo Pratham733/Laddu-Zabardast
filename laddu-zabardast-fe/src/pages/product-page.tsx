@@ -6,6 +6,7 @@ import { SweetenerSelect } from "@/components/sweetener-select";
 import { ProductDeliveryCheck } from "@/components/delivery-estimate";
 import type { Product, Sweetener } from "@/models/product";
 import { sweetenerOptions } from "@/lib/sweeteners";
+import { boxPieceCount, ladduPiecePriceLabel } from "@/lib/laddu-box-pricing";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button-new";
 import { toast, useAuth, useCart, useWishlist } from "@/hooks";
@@ -198,6 +199,7 @@ export default function Page({ params }: PageProps) {
   const option = options.find(entry => entry.value === sweetener) ?? options[0];
   const pack = product.packSizes?.find(size => size.id === packId);
   const price = pack ? (Math.round(pack.price * 100) + Math.round((option?.addOn ?? 0) * 100)) / 100 : option?.price ?? product.price;
+  const pieces = product.category === "laddu" ? boxPieceCount(pack?.label ?? product.weight) : undefined;
   const available = product.available !== false;
   const saved = wishlist.some((item) => item.id === product.id);
   return (
@@ -214,7 +216,10 @@ export default function Page({ params }: PageProps) {
         </Box>
         <Column className="min-w-0 break-words">
           <h1 className="text-3xl font-bold mb-4">{product.name}</h1>
-          <p className="text-xl mb-4">₹{price.toFixed(2)}</p>
+          <p className="mb-4 flex flex-wrap items-baseline gap-x-3 text-xl">
+            ₹{price.toFixed(2)}
+            {pieces && <span className="text-sm text-muted-foreground">{ladduPiecePriceLabel({ count: pieces, price })}</span>}
+          </p>
           <p className="mb-2 text-sm text-muted-foreground">
             {product.category === "laddu" ? "Laddus" : product.category === "pickle" ? "Pickles" : "Gift boxes"}
             {(pack?.label || product.weight) && ` · ${pack?.label || product.weight}`}

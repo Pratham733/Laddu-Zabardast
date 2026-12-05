@@ -3,10 +3,10 @@ import { apiClient } from './apiClient';
 import type { Product } from '@/models';
 import type { ProductsResponse } from '@/packets/product';
 
-export async function getProducts(category?: string): Promise<ProductsResponse> {
+export async function getProducts(category?: string, pack?: "box"): Promise<ProductsResponse> {
   return apiClient('/products', {
     method: 'GET',
-    params: category ? { category } : undefined,
+    params: { category, pack },
   });
 }
 
