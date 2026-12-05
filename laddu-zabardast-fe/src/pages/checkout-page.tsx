@@ -15,9 +15,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { useForm, FormProvider } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import { cartLineInput } from "@/packets/cart";
 import { SweetenerSelect } from "@/components/sweetener-select";
 import { priceProductLine, sweetenerOptions } from "@/lib/sweeteners";
@@ -56,7 +55,7 @@ import {
 } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button as SubmitButton } from "@/components/ui/button-new";
-import { addressSchema, formSchema, ORDER_INSTRUCTIONS_LIMIT, type FormSchema } from "@/schema";
+import { checkoutAddressSchema, formSchema, ORDER_INSTRUCTIONS_LIMIT, type FormSchema } from "@/schema";
 
 // Extend JSX.IntrinsicElements
 declare global {
@@ -87,10 +86,13 @@ const addressLabel = (address: Address) =>
   (address.isDefault ? " (Default)" : "");
 
 const upiQrUrl = import.meta.env.VITE_UPI_QR_URL?.trim();
+const addressFields = checkoutAddressSchema.keyof().options;
+const savedAddressFields = checkoutAddressSchema.omit({ phone: true });
 
 export default function CheckoutPage() {
   const { cart, clearCart, updateSweetener, isInitialised, loadError, retryLoad, syncCart } = useCart();
   const attempt = useRef<{signature: string; id: string} | null>(null);
+  const shippingForm = useRef<HTMLFormElement>(null);
   const params = useSearchParams();
   const buyNow = params.get("buyNow")?.trim() || "";
   const initialSweetener = params.get("sweetener");
@@ -114,6 +116,9 @@ export default function CheckoutPage() {
   const [addressError, setAddressError] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
   const chosenAddress = savedAddresses.find((address) => address.id === selectedAddress);
+  const addressEditable = selectedAddress === "new" || Boolean(chosenAddress && !savedAddressFields.safeParse({
+    ...chosenAddress, address: chosenAddress.street, country: chosenAddress.country || "India",
+  }).success);
   const [paymentMethod, setPaymentMethod] = useState<"upi" | "cod">("cod");
 
   useEffect(() => {
@@ -165,6 +170,8 @@ export default function CheckoutPage() {
 
   const form = useForm<FormSchema>({
     resolver: zodResolver(formSchema),
+    mode: "onTouched",
+    shouldFocusError: false,
     defaultValues: {
       name: user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() : "",
       email: user?.email ?? "",
@@ -173,7 +180,7 @@ export default function CheckoutPage() {
       city: "",
       state: "",
       postalCode: "",
-      country: "",
+      country: "India",
     },
   });
 
@@ -196,7 +203,7 @@ export default function CheckoutPage() {
     { label: "Central GST (CGST)", paise: quote.cgstPaise },
     { label: "State GST (SGST)", paise: quote.sgstPaise },
   ].filter(row => row.paise > 0) : [];
-  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !quote?.serviceable;
+  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable;
 
   // Update default values if user loads after form init
   useEffect(() => {
@@ -211,7 +218,7 @@ export default function CheckoutPage() {
         address: form.getValues("address") || "",
         city: form.getValues("city") || "",
         postalCode: form.getValues("postalCode") || "",
-        country: form.getValues("country") || "",
+        country: form.getValues("country") || "India",
       });
     }
   }, [user, form]);
@@ -224,9 +231,21 @@ export default function CheckoutPage() {
     form.setValue("state", address?.state ?? "");
     form.setValue("phone", address?.phone || user?.phone || "");
     form.setValue("postalCode", address?.postalCode ?? "");
-    form.setValue("country", address?.country ?? "");
+    form.setValue("country", address?.country || "India");
     form.clearErrors(["address", "city", "state", "postalCode", "country", "phone"]);
   }, [selectedAddress, chosenAddress, form, user?.phone]);
+
+  const focusInvalidField = (fields?: readonly string[]) => {
+    requestAnimationFrame(() => {
+      const invalid = shippingForm.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        'input[aria-invalid="true"]:not(:disabled), textarea[aria-invalid="true"]:not(:disabled)',
+      );
+      const first = Array.from(invalid ?? []).find(field => !fields || fields.includes(field.name));
+      if (!first) return;
+      first.focus({ preventScroll: true });
+      first.scrollIntoView({ block: "center" });
+    });
+  };
 
   const persistAddress = async (address: Address) => {
     const { addresses, addressId } = await saveAddress(address);
@@ -237,24 +256,17 @@ export default function CheckoutPage() {
   };
 
   const handleSaveAddress = async () => {
-    const values = form.getValues();
-    if (!gstStateCode(values.state)) {
-      setAddressError("Enter a valid Indian state or union territory.");
-      return;
-    }
-    const parsed = addressSchema.safeParse({
-      street: values.address.trim(), city: values.city.trim(), state: values.state?.trim() ?? "",
-      postalCode: values.postalCode.trim(), country: values.country.trim(), phone: values.phone,
-    });
-    if (!parsed.success) {
-      setAddressError(parsed.error.issues[0]?.message ?? "Enter a complete address.");
+    setAddressError("");
+    setSubmitError("");
+    if (!await form.trigger(addressFields)) {
+      focusInvalidField(addressFields);
       return;
     }
     setSavingAddress(true);
-    setAddressError("");
     try {
-      await persistAddress({ ...chosenAddress, ...parsed.data });
-      toast({ title: chosenAddress ? "Mobile number saved" : "Address saved" });
+      const { address, ...values } = checkoutAddressSchema.parse(form.getValues());
+      await persistAddress({ ...chosenAddress, ...values, street: address });
+      toast({ title: addressEditable ? "Address saved" : "Mobile number saved" });
     } catch (error) {
       setAddressError(error instanceof Error ? error.message : "Could not save the address.");
     } finally {
@@ -272,7 +284,16 @@ export default function CheckoutPage() {
       router.push(`/login?redirect=/checkout`);
       return;
     }
-    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable || !quote?.serviceable) return;
+    if (!checkoutReady || orderDisabled) return;
+    if (!quote?.serviceable) {
+      if (quote) {
+        form.setError("postalCode", { message: "Delivery is unavailable for this PIN code. Choose a different address." });
+        focusInvalidField(["postalCode"]);
+      } else if (!estimate.loading) {
+        setSubmitError("Retry the delivery check to load your order total.");
+      }
+      return;
+    }
     setIsProcessing(true);
     setSubmitError("");
 
@@ -288,8 +309,9 @@ export default function CheckoutPage() {
         estimate.retry();
         throw new Error("Checkout details changed. Review the updated total and place your order again.");
       }
-      if (chosenAddress && chosenAddress.phone !== shippingDetails.phone) {
-        await persistAddress({ ...chosenAddress, state: shippingDetails.state, phone: shippingDetails.phone });
+      if (chosenAddress && (addressEditable || chosenAddress.phone !== shippingDetails.phone)) {
+        const { address, city, state, postalCode, country, phone } = shippingDetails;
+        await persistAddress({ ...chosenAddress, street: address, city, state, postalCode, country, phone });
       }
       const orderData = {
         shippingDetails,
@@ -405,7 +427,9 @@ export default function CheckoutPage() {
             <CardContent>
               <Form {...form}>
                 <form
-                  onSubmit={form.handleSubmit(onSubmit)}
+                  ref={shippingForm}
+                  noValidate
+                  onSubmit={form.handleSubmit(onSubmit, () => { setSubmitError(""); focusInvalidField(); })}
                   className="space-y-4 pb-28 sm:space-y-6 lg:pb-0"
                 >
                   <Box className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
@@ -418,6 +442,7 @@ export default function CheckoutPage() {
                           <FormControl>
                             <Input
                               placeholder="Your Name"
+                              autoComplete="name"
                               {...field}
                               disabled={isProcessing}
                             />
@@ -435,6 +460,7 @@ export default function CheckoutPage() {
                           <FormControl>
                             <Input
                               type="email"
+                              autoComplete="email"
                               placeholder="your.email@example.com"
                               {...field}
                               disabled={isProcessing}
@@ -455,7 +481,7 @@ export default function CheckoutPage() {
                   </Box>
 
                   {/* Address Selection Dropdown */}
-                  <FormItem className="mb-3 sm:mb-4">
+                  <div className="mb-3 space-y-2 sm:mb-4">
                     <Label htmlFor="checkout-address" className="text-sm sm:text-base">
                       Select Address
                     </Label>
@@ -464,8 +490,7 @@ export default function CheckoutPage() {
                       value={selectedAddress}
                       disabled={isProcessing || addressLoading || savingAddress}
                     >
-                      <FormControl>
-                        <SelectTrigger id="checkout-address" aria-label="Select Address" className="select-trigger w-full">
+                        <SelectTrigger id="checkout-address" className="select-trigger w-full">
                           <SelectValue
                             placeholder={addressLoading ? "Loading addresses…" : "Choose a saved address or add new"}
                             className="select-value w-full"
@@ -473,7 +498,6 @@ export default function CheckoutPage() {
                             {chosenAddress ? addressLabel(chosenAddress) : selectedAddress === "new" ? "Add Address" : undefined}
                           </SelectValue>
                         </SelectTrigger>
-                      </FormControl>
                       <SelectContent>
                         {savedAddresses.map((addr) => addr.id && (
                           <SelectItem key={addr.id} value={addr.id} className="flex items-center h-12 px-4 text-base">
@@ -483,7 +507,7 @@ export default function CheckoutPage() {
                         <SelectItem value="new" className="h-12 pl-8 pr-4 text-base">Add address</SelectItem>
                       </SelectContent>
                     </Select>
-                  </FormItem>
+                  </div>
 
                   <FormField
                     control={form.control}
@@ -494,8 +518,9 @@ export default function CheckoutPage() {
                         <FormControl>
                           <Input
                             placeholder="123 Sweet Lane"
+                            autoComplete="street-address"
                             {...field}
-                            readOnly={selectedAddress !== "new"}
+                            readOnly={!addressEditable}
                             disabled={isProcessing || savingAddress || addressLoading}
                           />
                         </FormControl>
@@ -503,7 +528,7 @@ export default function CheckoutPage() {
                       </FormItem>
                     )}
                   />
-                  <Box className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+                  <Box className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                     <FormField
                       control={form.control}
                       name="city"
@@ -513,8 +538,9 @@ export default function CheckoutPage() {
                           <FormControl>
                             <Input
                               placeholder="Foodville"
+                              autoComplete="address-level2"
                               {...field}
-                              readOnly={selectedAddress !== "new"}
+                              readOnly={!addressEditable}
                               disabled={isProcessing || savingAddress || addressLoading}
                             />
                           </FormControl>
@@ -522,19 +548,28 @@ export default function CheckoutPage() {
                         </FormItem>
                       )}
                     />
+                    <FormField control={form.control} name="state" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>State</FormLabel>
+                        <FormControl><Input {...field} autoComplete="address-level1" placeholder="e.g. Uttar Pradesh"
+                          readOnly={!addressEditable} disabled={isProcessing || savingAddress || addressLoading} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
                     <FormField
                       control={form.control}
                       name="postalCode"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Postal Code</FormLabel>
+                          <FormLabel>PIN code</FormLabel>
                           <FormControl>
                             <Input
                               placeholder="110001"
                               inputMode="numeric"
+                              autoComplete="postal-code"
                               maxLength={6}
                               {...field}
-                              readOnly={selectedAddress !== "new"}
+                              readOnly={!addressEditable}
                               disabled={isProcessing || savingAddress || addressLoading}
                             />
                           </FormControl>
@@ -551,8 +586,9 @@ export default function CheckoutPage() {
                           <FormControl>
                             <Input
                               placeholder="India"
+                              autoComplete="country-name"
                               {...field}
-                              readOnly={selectedAddress !== "new"}
+                              readOnly={!addressEditable}
                               disabled={isProcessing || savingAddress || addressLoading}
                             />
                           </FormControl>
@@ -563,21 +599,11 @@ export default function CheckoutPage() {
                   </Box>
 
                   <DeliveryEstimate pin={pin} subtotal={subtotal} {...estimate} />
-                  {(selectedAddress === "new" || (chosenAddress && !gstStateCode(chosenAddress.state))) && (
-                    <div className="flex flex-wrap items-end gap-3">
-                      <FormField control={form.control} name="state" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>State</FormLabel>
-                          <FormControl><Input {...field} autoComplete="address-level1" placeholder="e.g. Uttar Pradesh" disabled={isProcessing || savingAddress} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      {selectedAddress === "new" && <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
-                        {savingAddress ? "Saving address…" : "Save address and mobile number"}
-                      </Button>}
-                    </div>
-                  )}
-                  {chosenAddress && form.watch("phone").trim() !== (chosenAddress.phone ?? "") && (
+                  {addressEditable ? (
+                    <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
+                      {savingAddress ? "Saving address…" : chosenAddress ? "Save address corrections" : "Save address and mobile number"}
+                    </Button>
+                  ) : chosenAddress && form.watch("phone").trim() !== (chosenAddress.phone ?? "") && (
                     <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
                       {savingAddress ? "Saving mobile number…" : "Save mobile number for this address"}
                     </Button>
@@ -677,7 +703,8 @@ export default function CheckoutPage() {
                     </p> : deliveryStatus && <p role="status" className="text-center text-sm text-muted-foreground">{deliveryStatus}</p>}
                     <SubmitButton type="submit" className="min-h-12 w-full whitespace-normal text-base" disabled={orderDisabled}>
                       {isProcessing ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Placing order…</>
-                        : `${paymentMethod === "upi" ? "Confirm UPI payment" : "Place order"}${quote?.serviceable ? ` · ${displayedTotal}` : ""}`}
+                        : paymentMethod === "upi" && quote?.serviceable ? `Confirm UPI payment · ${displayedTotal}`
+                        : quote?.serviceable ? `Place order · ${displayedTotal}` : "Review delivery details"}
                     </SubmitButton>
                   </div>
                 </form>
