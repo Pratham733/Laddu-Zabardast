@@ -10,6 +10,7 @@ type Address struct {
 	State      string `bson:"state" json:"state"`
 	Country    string `bson:"country" json:"country"`
 	PostalCode string `bson:"postalCode" json:"postalCode"`
+	Phone      string `bson:"phone,omitempty" json:"phone,omitempty"`
 	IsDefault  bool   `bson:"isDefault" json:"isDefault"`
 }
 

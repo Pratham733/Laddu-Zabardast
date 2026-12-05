@@ -19,11 +19,11 @@ type Component struct {
 }
 type Box struct{ Items []Component }
 type Item struct {
-	Name, SweetenerLabel string
-	Quantity             int
-	Price                float64
-	Box                  *Box
-	InvoiceTax           *invoicetax.Classification
+	Name, SweetenerLabel, Category string
+	Quantity                       int
+	Price                          float64
+	Box                            *Box
+	InvoiceTax                     *invoicetax.Classification
 }
 type Document struct {
 	ID, CreatedAt, Date, PaymentMethod, PaymentStatus string
@@ -33,4 +33,5 @@ type Document struct {
 	Subtotal                                          float64
 	DeliveryFee                                       float64
 	OrderDiscount                                     float64
+	TaxExclusive                                      bool
 }

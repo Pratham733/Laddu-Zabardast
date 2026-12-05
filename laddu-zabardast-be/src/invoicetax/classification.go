@@ -30,16 +30,15 @@ func (c *Classification) Valid() bool {
 	return rate >= 0 && rate <= 100 && math.Abs(rate*100-math.Round(rate*100)) < 0.00001
 }
 
-// The shop supplied this classification for the named box in its invoice template.
-func ForInvoiceItem(configured *Classification, name string) *Classification {
-	if configured != nil {
+var ladduName = regexp.MustCompile(`(?i)\b(laddus?|laddoos?)\b`)
+
+func ForInvoiceItem(configured *Classification, category, name string) *Classification {
+	if configured.Valid() {
 		return configured
 	}
-	name = strings.Join(strings.Fields(strings.ToLower(name)), " ")
-	name = strings.TrimSuffix(name, " (with carry bags)")
-	if name == "assorted laddu box of 16" {
+	if category == "laddu" || category == "" && ladduName.MatchString(name) {
 		rate := 5.0
-		return &Classification{HSN: "17049020", GSTRate: &rate}
+		return &Classification{HSN: "21069099", GSTRate: &rate}
 	}
 	return nil
 }
@@ -47,11 +46,11 @@ func ForInvoiceItem(configured *Classification, name string) *Classification {
 func CustomBox() *Classification {
 	rate, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("CUSTOM_BOX_GST_RATE")), 64)
 	if err != nil {
-		return nil
+		return ForInvoiceItem(nil, "laddu", "")
 	}
 	tax := &Classification{HSN: strings.TrimSpace(os.Getenv("CUSTOM_BOX_HSN")), GSTRate: &rate}
 	if !tax.Valid() {
-		return nil
+		return ForInvoiceItem(nil, "laddu", "")
 	}
 	return tax
 }

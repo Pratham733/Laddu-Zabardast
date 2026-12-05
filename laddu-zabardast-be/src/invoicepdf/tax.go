@@ -77,6 +77,20 @@ func includedTax(gross int64, rate float64, local bool) int64 {
 	return int64(math.Round(float64(gross) * rate / (100 + rate)))
 }
 
+func addedTax(net int64, rate float64, local bool) int64 {
+	basisPoints := math.Round(rate * 100)
+	if local {
+		return 2 * int64(math.Round(float64(net)*basisPoints/20000))
+	}
+	return int64(math.Round(float64(net) * basisPoints / 10000))
+}
+
+// ExclusiveGST uses the same calculations for checkout and the archived invoice.
+func ExclusiveGST(items []Item, state string) (float64, bool) {
+	tax := calculateTax(Document{Items: items, ShippingDetails: Shipping{State: state}, TaxExclusive: true})
+	return float64(tax.igst+tax.cgst+tax.sgst) / 100, tax.state != ""
+}
+
 func calculateTax(order Document) invoiceTax {
 	result := invoiceTax{state: stateCode(order.ShippingDetails.State), uniform: true, ratesComplete: len(order.Items) > 0}
 	var subtotal, apportioned, runningGross int64
@@ -93,7 +107,7 @@ func calculateTax(order Document) invoiceTax {
 			gross += share - apportioned
 			apportioned = share
 		}
-		classification := invoicetax.ForInvoiceItem(item.InvoiceTax, item.Name)
+		classification := invoicetax.ForInvoiceItem(item.InvoiceTax, item.Category, item.Name)
 		line := lineTax{hsn: classification.HSNCode(), gross: gross, unitNet: moneyPaise(item.Price)}
 		if classification.Valid() {
 			line.hasRate, line.rate = true, *classification.GSTRate
@@ -109,9 +123,15 @@ func calculateTax(order Document) invoiceTax {
 		if result.state != "" && line.hasRate {
 			line.classified = true
 			local := result.state == sellerStateCode
-			line.tax = includedTax(gross, line.rate, local)
-			line.net = gross - line.tax
-			line.unitNet -= includedTax(line.unitNet, line.rate, local)
+			if order.TaxExclusive {
+				line.net = gross
+				line.tax = addedTax(line.net, line.rate, local)
+				line.gross = line.net + line.tax
+			} else {
+				line.tax = includedTax(gross, line.rate, local)
+				line.net = gross - line.tax
+				line.unitNet -= includedTax(line.unitNet, line.rate, local)
+			}
 			result.known = true
 			result.net += line.net
 			if local {
@@ -127,6 +147,9 @@ func calculateTax(order Document) invoiceTax {
 		result.lines = append(result.lines, line)
 	}
 	result.roundOff = moneyPaise(order.TotalAmount) - subtotal - adjustment
+	if order.TaxExclusive {
+		result.roundOff -= result.igst + result.cgst + result.sgst
+	}
 	return result
 }
 

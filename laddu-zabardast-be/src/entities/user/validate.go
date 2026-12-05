@@ -85,6 +85,9 @@ func validateChangePasswordReq(req ChangePasswordRequestPacket) error {
 }
 
 func validateSaveAddressReq(req AddressRequestPacket) error {
+	if phone := strings.TrimSpace(req.Phone); phone != "" && !profilePhonePattern.MatchString(phone) {
+		return errors.New("enter a valid mobile number")
+	}
 	if strings.TrimSpace(req.Street) == "" || strings.TrimSpace(req.City) == "" {
 		return errors.New("street and city required")
 	}
