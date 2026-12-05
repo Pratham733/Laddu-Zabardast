@@ -238,6 +238,7 @@ export async function flushMail(env: Env) {
         for (const part of item.box?.items || [])
           body.push("  " + part.quantity + " x " + part.name + " per box");
       }
+      if (order.gstAmount) body.push("GST INR " + order.gstAmount.toFixed(2));
       body.push(
         "Total INR " + order.totalAmount.toFixed(2),
         "Payment method: " + order.paymentMethod

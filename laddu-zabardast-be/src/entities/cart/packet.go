@@ -3,10 +3,12 @@ package cart
 import (
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 )
 
 // CartItemPacket represents a cart line item in API request and response bodies.
 type CartItemPacket struct {
+	InvoiceTax           *invoicetax.Classification    `json:"invoiceTax,omitempty"`
 	PackID               string                        `json:"packId,omitempty"`
 	PackUnavailable      bool                          `json:"packUnavailable,omitempty"`
 	SweetenerPrices      map[product.Sweetener]float64 `json:"sweetenerPrices,omitempty"`
@@ -43,6 +45,7 @@ type UpdateCartResponsePacket struct {
 
 func CartItemModelToPacket(item CartItem) CartItemPacket {
 	return CartItemPacket{
+		InvoiceTax:           item.InvoiceTax,
 		Sweetener:            item.Sweetener,
 		SweetenerPrices:      item.SweetenerPrices,
 		SweetenerUnavailable: item.SweetenerUnavailable,

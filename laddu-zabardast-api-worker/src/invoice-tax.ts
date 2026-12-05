@@ -1,9 +1,7 @@
 import { RequestError, type Env } from "./common";
+import { invoiceTaxForProduct, type InvoiceTax } from "../../laddu-zabardast-fe/src/lib/invoice-gst";
 
-export interface InvoiceTax {
-  hsn: string;
-  gstRate: number;
-}
+export type { InvoiceTax };
 
 export function readInvoiceTax(value: unknown): InvoiceTax | undefined {
   if (value === null || value === undefined) return undefined;
@@ -22,11 +20,11 @@ export function readInvoiceTax(value: unknown): InvoiceTax | undefined {
 export function customBoxInvoiceTax(env: Env): InvoiceTax | undefined {
   const hsn = env.CUSTOM_BOX_HSN?.trim();
   const rate = env.CUSTOM_BOX_GST_RATE?.trim();
-  if (!hsn && !rate) return undefined;
+  if (!hsn && !rate) return invoiceTaxForProduct(undefined, "laddu");
   try {
     return readInvoiceTax({ hsn, gstRate: rate ? Number(rate) : undefined });
   } catch (error) {
     console.warn("Custom box invoice tax settings are incomplete or invalid");
-    return undefined;
+    return invoiceTaxForProduct(undefined, "laddu");
   }
 }

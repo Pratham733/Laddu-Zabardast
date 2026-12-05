@@ -18,6 +18,7 @@ interface Address {
   state: string;
   country: string;
   postalCode: string;
+  phone?: string;
   isDefault: boolean;
 }
 
@@ -299,6 +300,8 @@ export async function accountRoute(
   }
   if (method === "DELETE") addresses.splice(index, 1);
   else if (method === "POST" || method === "PUT") {
+    const phone = str(body.phone);
+    if (phone && !/^\+?\d{10,15}$/.test(phone)) throw new RequestError("Enter a valid mobile number");
     const item = {
       id,
       _id: id,
@@ -307,6 +310,7 @@ export async function accountRoute(
       city: str(body.city),
       state: str(body.state),
       postalCode: str(body.postalCode),
+      phone: phone || addresses[index]?.phone,
       country: str(body.country),
       isDefault: body.isDefault === true || !addresses.length,
     };

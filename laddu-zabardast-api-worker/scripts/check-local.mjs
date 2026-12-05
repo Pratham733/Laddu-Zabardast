@@ -129,22 +129,25 @@ try {
   assert.equal((await postJson("/storefront/enquiries", enquiry)).status, 429);
   console.log("Storefront enquiry validation and rate limit passed");
   assert.equal((await api.fetch("/profile", { headers: auth })).status, 200);
-  assert.equal(
-    (
-      await postJson(
-        "/address/create",
-        { street: "1 Road", city: "Delhi" },
-        session
-      )
-    ).status,
-    200
-  );
+  const addressPayload = { street: "1 Road", city: "Delhi", phone: "+919876543210" };
+  const addressResponse = await postJson("/address/create", addressPayload, session);
+  assert.equal(addressResponse.status, 200);
+  const { addressId } = await addressResponse.json();
+  const addressEdit = await api.fetch("/address/update/" + addressId, {
+    method: "PUT", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ street: "2 Road", city: "Delhi" }),
+  });
+  assert.equal(addressEdit.status, 200);
+  const addressList = await (await api.fetch("/address", { headers: auth })).json();
+  assert.equal(addressList.addresses[0].phone, addressPayload.phone);
+  assert.equal((await postJson("/address/create", { ...addressPayload, phone: "123" }, session)).status, 400);
   const order = {
     requestId: randomUUID(),
-    totalAmount: 80,
+    totalAmount: 84,
     shippingDetails: {
       name: "Buyer",
       city: "Delhi",
+      state: "Delhi",
       email: "buyer@example.com",
     },
     items: [{ productId: "p1", quantity: 2 }],
@@ -152,7 +155,14 @@ try {
   };
   const result = await postJson("/create-order", order, session);
   assert.equal(result.status, 201, await result.clone().text());
-  const { orderId } = await result.json();
+  const { orderId, order: placedOrder } = await result.json();
+  assert.equal(placedOrder.gstAmount, 4);
+  assert.equal(placedOrder.taxExclusive, true);
+  assert.deepEqual(placedOrder.items[0].invoiceTax, { hsn: "21069099", gstRate: 5 });
+  assert.equal((await postJson("/create-order", { ...order, requestId: randomUUID(), totalAmount: 80 }, session)).status, 409);
+  assert.equal((await postJson("/create-order", {
+    ...order, requestId: randomUUID(), shippingDetails: { ...order.shippingDetails, state: "" },
+  }, session)).status, 400);
   assert.equal(
     (await (await postJson("/create-order", order, session)).json()).orderId,
     orderId
@@ -276,7 +286,7 @@ try {
   const custom = {
     ...order,
     requestId: randomUUID(),
-    totalAmount: 850,
+    totalAmount: 892.5,
     items: [
       {
         box: { size: 9, items: [{ productId: newId, quantity: 6 }, { productId: coconutId, quantity: 3 }] },
@@ -290,10 +300,13 @@ try {
   const withCustomBox = (size, items, totalAmount) => ({
     ...custom, requestId: randomUUID(), totalAmount, items: [{ quantity: 1, box: { size, items } }],
   });
-  const largeOrder = await postJson("/create-order", withCustomBox(16, [
+  const large = withCustomBox(16, [
     { productId: newId, quantity: 13 }, { productId: coconutId, quantity: 3 },
-  ], 1420), other.token);
+  ], 1491);
+  large.shippingDetails = { ...large.shippingDetails, city: "Noida", state: "Uttar Pradesh", postalCode: "201301" };
+  const largeOrder = await postJson("/create-order", large, other.token);
   assert.equal(largeOrder.status, 201, await largeOrder.clone().text());
+  assert.equal((await largeOrder.json()).order.gstAmount, 71);
   for (const [size, types] of [[9, 4], [16, 5]]) {
     const items = Array.from({ length: types }, (_, index) => ({ productId: `type-${index}`, quantity: index ? 1 : size - types + 1 }));
     const tooMany = await postJson("/create-order", withCustomBox(size, items, 0), other.token);
@@ -421,7 +434,7 @@ try {
   assert.notEqual(sizedLines[0].id, sizedLines[1].id);
   assert.match(sizedLines[1].name, /\(Box of 16\)$/);
   const withSizes = {
-    ...order, requestId: randomUUID(), totalAmount: 2440,
+    ...order, requestId: randomUUID(), totalAmount: 2562,
     shippingDetails: { ...order.shippingDetails, postalCode: "110001" }, items: sizeItems,
   };
   assert.equal((await postJson("/create-order", { ...withSizes, items: [{ ...sizeItems[1], packId: "removed" }] }, session)).status, 400);

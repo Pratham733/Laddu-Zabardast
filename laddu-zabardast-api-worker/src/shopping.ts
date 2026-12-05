@@ -2,6 +2,7 @@ import { currentUser } from "./accounts";
 import { digest, Env, payload, RequestError, str } from "./common";
 import { deliveryQuote } from "./delivery";
 import { customBoxInvoiceTax, type InvoiceTax } from "./invoice-tax";
+import { calculateCheckoutGST, gstStateCode, invoiceTaxForProduct } from "../../laddu-zabardast-fe/src/lib/invoice-gst";
 import { getLadduBoxPack, ladduPiecesInPaise, LADDU_BOX_VARIETY_LIMIT } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
 
 export interface Product {
@@ -170,7 +171,7 @@ export async function priceItems(
       priced.push({
         id: product.id + (packId ? ":pack:" + packId : "") + (choice && choice !== "jaggery" ? ":" + choice : ""),
         productId: product.id,
-        invoiceTax: product.invoiceTax,
+        invoiceTax: invoiceTaxForProduct(product.invoiceTax, product.category),
         packId: packId || undefined,
         packUnavailable: packUnavailable || undefined,
         quantity: count,
@@ -199,6 +200,8 @@ export interface Order {
   email: string;
   items: Line[];
   totalAmount: number;
+  taxExclusive?: boolean;
+  gstAmount?: number;
   subtotal?: number;
   deliveryFee?: number;
   orderDiscount?: number;
@@ -286,9 +289,11 @@ async function create(
     !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(shipping.email)
   )
     throw new RequestError("invalid shipping details");
+  const stateCode = gstStateCode(shipping.state);
+  if (!stateCode) throw new RequestError("Enter a valid Indian delivery state for GST");
   const quote = await deliveryQuote(env, shipping.postalCode || shipping.zip, subtotal);
   if (!quote.serviceable) throw new RequestError("Delivery is unavailable for this PIN code");
-  const cents = subtotal + Math.round(quote.deliveryFee * 100) - Math.round(quote.orderDiscount * 100);
+  const { gstPaise, totalPaise: cents } = calculateCheckoutGST(items, stateCode, quote.deliveryFee, quote.orderDiscount);
   if (cents !== Math.round(Number(body.totalAmount) * 100))
     throw new RequestError("The order total changed. Check your cart and delivery estimate before placing the order.", 409);
   const instructions = str(body.instructions);
@@ -310,6 +315,8 @@ async function create(
     email: user.email,
     items,
     totalAmount: cents / 100,
+    taxExclusive: true,
+    gstAmount: gstPaise / 100,
     subtotal: subtotal / 100,
     deliveryFee: quote.deliveryFee,
     orderDiscount: quote.orderDiscount,
