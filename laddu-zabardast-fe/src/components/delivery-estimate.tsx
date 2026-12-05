@@ -1,36 +1,51 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/store-display";
-import { getDeliveryQuote, pinPattern, type DeliveryQuote } from "@/routes/delivery";
+import { getCheckoutQuote, getDeliveryQuote, pinPattern, type CheckoutQuote, type DeliveryQuote } from "@/routes/delivery";
+import type { CartLineInput } from "@/packets/cart";
 
-export function useDeliveryQuote(pin: string, subtotal: number) {
-  const [result, setResult] = useState<{ key: string; quote?: DeliveryQuote; failed?: boolean }>();
+type Estimate<T extends DeliveryQuote> = { quote?: T; loading: boolean; failed?: boolean; retry: () => void };
+
+function useEstimate<T extends DeliveryQuote>(
+  inputKey: string | undefined,
+  loadQuote: (signal: AbortSignal) => Promise<T>,
+): Estimate<T> {
+  const [result, setResult] = useState<{ key: string; quote?: T; failed?: boolean }>();
   const [attempt, setAttempt] = useState(0);
-  const valid = pinPattern.test(pin);
-  const key = `${pin}:${subtotal}:${attempt}`;
+  const key = inputKey ? `${inputKey}:${attempt}` : undefined;
 
   useEffect(() => {
-    if (!valid) return;
+    if (!key) return;
     const request = new AbortController();
     const timer = setTimeout(() => {
-      getDeliveryQuote(pin, subtotal, request.signal)
+      loadQuote(request.signal)
         .then(quote => { if (!request.signal.aborted) setResult({ key, quote }); })
         .catch(() => { if (!request.signal.aborted) setResult({ key, failed: true }); });
     }, 180);
-    return () => {
-      clearTimeout(timer);
-      request.abort();
-    };
-  }, [valid, pin, subtotal, key]);
+    return () => { clearTimeout(timer); request.abort(); };
+  }, [key, loadQuote]);
 
   const current = result?.key === key ? result : undefined;
-  return { quote: current?.quote, loading: valid && !current, failed: current?.failed, retry: () => setAttempt(value => value + 1) };
+  return { quote: current?.quote, loading: !!key && !current, failed: current?.failed, retry: () => setAttempt(value => value + 1) };
+}
+
+export function useDeliveryQuote(pin: string, subtotal: number) {
+  const loadQuote = useCallback((signal: AbortSignal) => getDeliveryQuote(pin, subtotal, signal), [pin, subtotal]);
+  return useEstimate(pinPattern.test(pin) ? `${pin}:${subtotal}` : undefined, loadQuote);
+}
+
+export function useCheckoutQuote(pin: string, state: string | undefined, items: CartLineInput[]): Estimate<CheckoutQuote> {
+  const selection = JSON.stringify(items);
+  const loadQuote = useCallback((signal: AbortSignal) =>
+    getCheckoutQuote(pin, state ?? "", JSON.parse(selection) as CartLineInput[], signal), [pin, state, selection]);
+  const key = pinPattern.test(pin) && state && items.length ? `${pin}:${state}:${selection}` : undefined;
+  return useEstimate(key, loadQuote);
 }
 
 export function DeliveryEstimate({ pin, subtotal, quote, loading, failed, retry }: {
   pin: string;
   subtotal: number;
-} & ReturnType<typeof useDeliveryQuote>) {
+} & Estimate<DeliveryQuote>) {
   const offer = quote?.offers.filter(rule => rule.minimum > subtotal)
     .sort((a, b) => a.minimum - b.minimum)[0];
   if (!pin) return null;
@@ -41,7 +56,8 @@ export function DeliveryEstimate({ pin, subtotal, quote, loading, failed, retry 
       quote && !quote.serviceable ? <p className="text-destructive">Delivery is unavailable for this PIN code.</p> :
       quote && <>
         <p>{quote.zone ? `${quote.zone} · ` : ""}{quote.minDays === null ? "Delivery date unavailable" :
-          `Estimated delivery in ${quote.minDays === quote.maxDays ? quote.minDays : `${quote.minDays}–${quote.maxDays}`} days`}</p>
+          quote.minDays === 1 && quote.maxDays === 1 ? "Estimated delivery in 1 day" :
+            `Estimated delivery in ${quote.minDays === quote.maxDays ? quote.minDays : `${quote.minDays}–${quote.maxDays}`} days`}</p>
         <p>{quote.deliveryFee === 0 ? "Free delivery" : `Delivery fee ${formatMoney(quote.deliveryFee)}`}</p>
         {quote.offerTitle ? <p className="font-medium text-foreground">{quote.offerTitle} applied</p> :
           offer && <p>{offer.title} on orders of {formatMoney(offer.minimum)} or more.</p>}

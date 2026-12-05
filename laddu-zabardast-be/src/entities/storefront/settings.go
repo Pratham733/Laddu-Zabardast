@@ -3,12 +3,12 @@ package storefront
 import (
 	"errors"
 	"net/http"
-	"regexp"
 	"slices"
 
 	utils "github.com/Pratham733/laddu-zabardast-be/src"
 	"github.com/Pratham733/laddu-zabardast-be/src/config"
 	"github.com/Pratham733/laddu-zabardast-be/src/db"
+	"github.com/Pratham733/laddu-zabardast-be/src/delivery"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/user"
 	"github.com/gorilla/mux"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -17,7 +17,6 @@ import (
 )
 
 var shortcuts = []string{"bestsellers", "new", "all", "laddu", "pickle", "gifts", "custom-box"}
-var indianPIN = regexp.MustCompile("^[1-9][0-9]{5}$")
 
 type Settings struct {
 	HiddenShortcuts []string `json:"hiddenShortcuts" bson:"hiddenShortcuts"`
@@ -34,11 +33,12 @@ func RegisterRoutes(r *mux.Router) {
 }
 
 func localDeliveryQuote(_ http.ResponseWriter, r *http.Request) (map[string]any, error) {
-	if !indianPIN.MatchString(r.URL.Query().Get("pin")) {
+	pin := r.URL.Query().Get("pin")
+	if !delivery.ValidPIN(pin) {
 		return nil, errors.New("enter a valid six-digit Indian PIN code")
 	}
 	return map[string]any{
-		"zone": nil, "minDays": nil, "maxDays": nil, "serviceable": true,
+		"zone": nil, "minDays": delivery.Days(pin), "maxDays": delivery.Days(pin), "serviceable": true,
 		"deliveryFee": 0, "orderDiscount": 0, "offerTitle": nil, "offers": []any{},
 	}, nil
 }
