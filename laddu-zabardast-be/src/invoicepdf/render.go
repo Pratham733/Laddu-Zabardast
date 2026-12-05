@@ -242,10 +242,7 @@ func (d *invoiceLayout) itemHeader() {
 	rect(d.page, leftEdge, d.y, rightEdge-leftEdge, invoiceItemHeader, gray)
 	itemGrid(d.page, d.y, top)
 	taxColumn := "IGST"
-	if d.tax.state == sellerStateCode {
-		taxColumn = "GST"
-	}
-	if d.tax.uniform && d.tax.ratesComplete {
+	if d.tax.state != "" && d.tax.state != sellerStateCode && d.tax.uniform && d.tax.ratesComplete {
 		taxColumn += " (@" + rateLabel(d.tax.rate) + ")"
 	}
 	for i, title := range []string{"S.N.", "Description of Goods / Services", "HSN/SAC", "Qty", "Unit", "Rate", "Taxable Value", taxColumn, "Total"} {
@@ -298,14 +295,14 @@ func (d *invoiceLayout) item(index int, item Item) {
 			textAt(d.page, float64(itemEdges[1]+5), d.y-16-i*leading, 9, "F1", ink, detail)
 		}
 		if first {
-			hsn, taxable, amount := "-", "-", "-"
+			hsn, taxable, igst := "-", "-", "-"
 			if tax.hsn != "" {
 				hsn = tax.hsn
 			}
 			if tax.classified {
-				taxable, amount = paiseLabel(tax.net), paiseLabel(tax.tax)
+				taxable, igst = paiseLabel(tax.net), paiseLabel(tax.igst)
 			}
-			values := [...]string{fmt.Sprint(index), hsn, fmt.Sprint(item.Quantity), unit, paiseLabel(tax.unitNet), taxable, amount, paiseLabel(tax.gross)}
+			values := [...]string{fmt.Sprint(index), hsn, fmt.Sprint(item.Quantity), unit, paiseLabel(tax.unitNet), taxable, igst, paiseLabel(tax.gross)}
 			for i, column := range []int{0, 2, 3, 4, 5, 6, 7, 8} {
 				value := values[i]
 				x := float64(itemEdges[column+1]-5) - textWidth(value, 8)

@@ -54,7 +54,7 @@ type lineTax struct {
 	rate       float64
 	unitNet    int64
 	net        int64
-	tax        int64
+	igst       int64
 	gross      int64
 }
 
@@ -129,22 +129,24 @@ func calculateTax(order Document) invoiceTax {
 		if result.state != "" && line.hasRate {
 			line.classified = true
 			local := result.state == sellerStateCode
+			var tax int64
 			if order.TaxExclusive {
 				line.net = gross
-				line.tax = addedTax(line.net, line.rate, local)
-				line.gross = line.net + line.tax
+				tax = addedTax(line.net, line.rate, local)
+				line.gross = line.net + tax
 			} else {
-				line.tax = includedTax(gross, line.rate, local)
-				line.net = gross - line.tax
+				tax = includedTax(gross, line.rate, local)
+				line.net = gross - tax
 				line.unitNet -= includedTax(line.unitNet, line.rate, local)
 			}
 			result.known = true
 			result.net += line.net
 			if local {
-				result.cgst += line.tax / 2
-				result.sgst += line.tax / 2
+				result.cgst += tax / 2
+				result.sgst += tax / 2
 			} else {
-				result.igst += line.tax
+				line.igst = tax
+				result.igst += line.igst
 			}
 		} else {
 			result.missing = true

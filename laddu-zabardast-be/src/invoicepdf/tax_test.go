@@ -3,6 +3,7 @@ package invoicepdf
 import (
 	"bytes"
 	"compress/zlib"
+	"fmt"
 	"io"
 	"regexp"
 	"testing"
@@ -22,25 +23,28 @@ func TestInvoiceTaxMatchesExample(t *testing.T) {
 	if tax.net != 5040000 || tax.igst != 252000 || tax.cgst != 0 || tax.sgst != 0 || tax.roundOff != 0 || tax.lines[0].unitNet != 90000 || tax.lines[0].hsn != "21069099" {
 		t.Fatalf("incorrect interstate breakdown: %+v", tax)
 	}
-	pdf := Render(order, Metadata{Number: "20261204000001", IssuedAt: time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)})
-	var contents bytes.Buffer
-	for _, bounds := range regexp.MustCompile(`/Length [0-9]+ >>\nstream\n`).FindAllIndex(pdf, -1) {
-		stream, err := zlib.NewReader(bytes.NewReader(pdf[bounds[1]:]))
-		if err == nil {
-			_, _ = io.Copy(&contents, stream)
-			_ = stream.Close()
-		}
-	}
-	for _, expected := range []string{"21069099", "27 - Maharashtra", "50,400.00", "2,520.00", "52,920.00",
-		`Integrated GST - IGST \(@5%\)`, `Central GST - CGST \(@2.5%\)`, `State GST - SGST \(@2.5%\)`} {
-		if !bytes.Contains(contents.Bytes(), []byte(expected)) {
+	contents := renderedInvoiceText(order)
+	for _, expected := range []string{"21069099", "27 - Maharashtra", "50,400.00", "52,920.00",
+		`(IGST \(@5%\))`, `Integrated GST - IGST \(@5%\)`, `Central GST - CGST \(@2.5%\)`, `State GST - SGST \(@2.5%\)`} {
+		if !bytes.Contains(contents, []byte(expected)) {
 			t.Errorf("invoice PDF is missing %q", expected)
 		}
+	}
+	if bytes.Count(contents, []byte("(2,520.00) Tj")) != 2 {
+		t.Error("the item IGST and the summary IGST should both show 2,520.00")
 	}
 	order.ShippingDetails.State = "UP"
 	tax = calculateTax(order)
 	if tax.net != 5040000 || tax.cgst != 126000 || tax.sgst != 126000 || tax.igst != 0 {
 		t.Fatalf("incorrect within-state breakdown: %+v", tax)
+	}
+	contents = renderedInvoiceText(order)
+	if !regexp.MustCompile(`\(IGST\) Tj ET\n[^\n]+\(Total\) Tj ET`).Match(contents) {
+		t.Error("within-state invoices should still show IGST immediately before Total")
+	}
+	zeroIGST := regexp.MustCompile(fmt.Sprintf(` %.2f \d+ Tm \(0\.00\) Tj`, float64(itemEdges[8]-5)-textWidth("0.00", 8)))
+	if !zeroIGST.Match(contents) || bytes.Count(contents, []byte("(1,260.00) Tj")) != 2 {
+		t.Error("within-state invoices should show zero in the IGST column and the actual CGST/SGST in the summary")
 	}
 	order.TaxExclusive = false
 	order.Items[0].Price = 945
@@ -61,6 +65,19 @@ func TestInvoiceTaxMatchesExample(t *testing.T) {
 	}
 }
 
+func renderedInvoiceText(order Document) []byte {
+	pdf := Render(order, Metadata{Number: "20261204000001", IssuedAt: time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)})
+	var contents bytes.Buffer
+	for _, bounds := range regexp.MustCompile(`/Length [0-9]+ >>\nstream\n`).FindAllIndex(pdf, -1) {
+		stream, err := zlib.NewReader(bytes.NewReader(pdf[bounds[1]:]))
+		if err == nil {
+			_, _ = io.Copy(&contents, stream)
+			_ = stream.Close()
+		}
+	}
+	return contents.Bytes()
+}
+
 func TestInvoiceTaxApportionsDeliveryAndDiscount(t *testing.T) {
 	five, eighteen := 5.0, 18.0
 	order := Document{
@@ -72,7 +89,8 @@ func TestInvoiceTaxApportionsDeliveryAndDiscount(t *testing.T) {
 		DeliveryFee: 22.30, OrderDiscount: 11.15, TotalAmount: 234.15,
 	}
 	tax := calculateTax(order)
-	if tax.uniform || tax.roundOff != 0 || tax.net != 21000 || tax.igst != 2415 || tax.lines[0].gross != 11025 || tax.lines[1].gross != 12390 {
+	if tax.uniform || tax.roundOff != 0 || tax.net != 21000 || tax.igst != 2415 ||
+		tax.lines[0].igst != 525 || tax.lines[1].igst != 1890 || tax.lines[0].gross != 11025 || tax.lines[1].gross != 12390 {
 		t.Fatalf("incorrect mixed-rate breakdown: %+v", tax)
 	}
 	order.Items[1].InvoiceTax = nil
