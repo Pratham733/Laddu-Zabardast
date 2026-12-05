@@ -8,6 +8,7 @@ import (
 	"github.com/Pratham733/laddu-zabardast-be/src/db"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
@@ -46,6 +47,7 @@ func priceCartLine(item CartItem, catalog map[string]product.Product, requireAva
 		return CartItem{
 			ID: priced.ID, Name: priced.Selection.Name(), Quantity: item.Quantity,
 			Price: priced.Price, Category: string(product.TypeLaddu), Box: &priced.Selection,
+			InvoiceTax: invoicetax.CustomBox(),
 		}, nil
 	}
 
@@ -72,7 +74,8 @@ func priceCartLine(item CartItem, catalog map[string]product.Product, requireAva
 	return CartItem{
 		ID: product.PackLineID(p.ID, item.PackID, choice), ProductID: p.ID, PackID: item.PackID, Name: p.Name, Description: p.Description,
 		ImageUrl: p.ImageUrl, Price: price, Category: p.Category, Quantity: item.Quantity,
-		Sweetener: choice, SweetenerPrices: p.Options(), SweetenerUnavailable: err != nil,
+		InvoiceTax: invoicetax.ForInvoiceItem(p.InvoiceTax, p.Category, ""),
+		Sweetener:  choice, SweetenerPrices: p.Options(), SweetenerUnavailable: err != nil,
 	}, nil
 }
 

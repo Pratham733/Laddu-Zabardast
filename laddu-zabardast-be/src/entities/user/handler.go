@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	utils "github.com/Pratham733/laddu-zabardast-be/src"
 	"github.com/google/uuid"
@@ -147,6 +148,7 @@ func saveUserAddress(r *http.Request, req AddressRequestPacket, requireExisting 
 	}
 	address := Address{
 		ID: req.ID, Label: req.Label, Street: req.Street, City: req.City,
+		Phone: strings.TrimSpace(req.Phone),
 		State: req.State, Country: req.Country, PostalCode: req.PostalCode, IsDefault: req.IsDefault,
 	}
 	addresses, err := writeUserAddress(r.Context(), userID, address, requireExisting)
@@ -179,6 +181,9 @@ func writeUserAddress(ctx context.Context, userID string, address Address, requi
 		found := false
 		for i, saved := range addresses {
 			if saved.ID == next.ID {
+				if next.Phone == "" {
+					next.Phone = saved.Phone
+				}
 				addresses[i] = next
 				found = true
 			} else if next.IsDefault {

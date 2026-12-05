@@ -3,6 +3,7 @@ package user
 import "encoding/json"
 
 type AddressPacket struct {
+	Phone      string `json:"phone,omitempty"`
 	ID         string `json:"id,omitempty"`
 	Label      string `json:"label,omitempty"`
 	Street     string `json:"street"`
@@ -27,6 +28,7 @@ func (a AddressPacket) MarshalJSON() ([]byte, error) {
 }
 
 type AddressResponsePacket struct {
+	Phone      string `json:"phone,omitempty"`
 	ID         string `json:"id,omitempty"`
 	Label      string `json:"label,omitempty"`
 	Street     string `json:"street"`
@@ -51,6 +53,7 @@ func (a AddressResponsePacket) MarshalJSON() ([]byte, error) {
 }
 
 type AddressRequestPacket struct {
+	Phone      string `json:"phone,omitempty"`
 	ID         string `json:"id,omitempty"`
 	Label      string `json:"label,omitempty"`
 	Street     string `json:"street"`
@@ -194,6 +197,7 @@ func AddressModelToPacket(a Address) AddressPacket {
 		State:      a.State,
 		Country:    a.Country,
 		PostalCode: a.PostalCode,
+		Phone:      a.Phone,
 		IsDefault:  a.IsDefault,
 	}
 }
@@ -207,6 +211,7 @@ func AddressPacketToModel(a AddressPacket) Address {
 		State:      a.State,
 		Country:    a.Country,
 		PostalCode: a.PostalCode,
+		Phone:      a.Phone,
 		IsDefault:  a.IsDefault,
 	}
 }
@@ -225,6 +230,7 @@ func ModelAddressesToPacket(addrs []Address) []AddressResponsePacket {
 			State:      a.State,
 			Country:    a.Country,
 			PostalCode: a.PostalCode,
+			Phone:      a.Phone,
 			IsDefault:  a.IsDefault,
 		})
 	}

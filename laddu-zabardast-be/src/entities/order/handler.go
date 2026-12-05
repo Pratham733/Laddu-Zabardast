@@ -14,6 +14,7 @@ import (
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/user"
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicepdf"
 	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -98,6 +99,15 @@ func CreateOrder(w http.ResponseWriter, r *http.Request, req CreateOrderRequestP
 	if err != nil {
 		return nil, err
 	}
+	taxItems := make([]invoicepdf.Item, 0, len(orderItems))
+	for _, line := range orderItems {
+		taxItems = append(taxItems, invoicepdf.Item{Name: line.Name, Category: line.Category, Quantity: line.Quantity, Price: line.Price, InvoiceTax: line.InvoiceTax})
+	}
+	gst, validState := invoicepdf.ExclusiveGST(taxItems, req.ShippingDetails.State)
+	if !validState {
+		return nil, errors.New("enter a valid Indian delivery state for GST")
+	}
+	total = (math.Round(total*100) + math.Round(gst*100)) / 100
 	if math.Round(req.TotalAmount*100) != math.Round(total*100) {
 		return nil, errors.New("product prices changed, refresh your cart before placing the order")
 	}
@@ -113,6 +123,7 @@ func CreateOrder(w http.ResponseWriter, r *http.Request, req CreateOrderRequestP
 		ShippingDetails:    shippingModel,
 		Items:              orderItems,
 		TotalAmount:        total,
+		TaxExclusive:       true,
 		OrderStatus:        OrderStatusPending,
 		Status:             OrderStatusPending,
 		PaymentStatus:      PaymentStatusPending,
@@ -267,7 +278,7 @@ func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, floa
 			}
 			totalCents += math.Round(custom.Price*100) * float64(item.Quantity)
 			priced = append(priced, OrderItem{
-				ID: custom.ID, Name: custom.Selection.Name(), Quantity: item.Quantity,
+				ID: custom.ID, Name: custom.Selection.Name(), Category: string(product.TypeLaddu), Quantity: item.Quantity,
 				Price: custom.Price, Box: &custom.Selection, InvoiceTax: invoicetax.CustomBox(),
 			})
 			continue
@@ -290,7 +301,7 @@ func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, floa
 		totalCents += cents * float64(item.Quantity)
 		priced = append(priced, OrderItem{
 			ID: product.PackLineID(p.ID, item.PackID, choice), ProductID: p.ID, PackID: item.PackID, Name: p.Name, Sweetener: choice,
-			Price: cents / 100, Quantity: item.Quantity, ImageUrl: p.ImageUrl, InvoiceTax: p.InvoiceTax,
+			Price: cents / 100, Quantity: item.Quantity, ImageUrl: p.ImageUrl, Category: p.Category, InvoiceTax: invoicetax.ForInvoiceItem(p.InvoiceTax, p.Category, ""),
 		})
 	}
 	return priced, totalCents / 100, nil

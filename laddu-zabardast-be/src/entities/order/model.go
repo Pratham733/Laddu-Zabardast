@@ -9,6 +9,7 @@ import (
 )
 
 type OrderItem struct {
+	Category   string                     `bson:"category,omitempty" json:"category,omitempty"`
 	InvoiceTax *invoicetax.Classification `bson:"invoiceTax,omitempty" json:"invoiceTax,omitempty"`
 	PackID     string                     `bson:"packId,omitempty" json:"packId,omitempty"`
 	Sweetener  product.Sweetener          `bson:"sweetener,omitempty" json:"sweetener,omitempty"`
@@ -50,6 +51,7 @@ type Order struct {
 	ShippingDetails    ShippingDetails     `bson:"shippingDetails" json:"shippingDetails"`
 	Items              []OrderItem         `bson:"items" json:"items"`
 	TotalAmount        float64             `bson:"totalAmount" json:"totalAmount"`
+	TaxExclusive       bool                `bson:"taxExclusive,omitempty" json:"taxExclusive,omitempty"`
 	OrderStatus        string              `bson:"orderStatus" json:"orderStatus"`
 	Status             string              `bson:"status" json:"status"`
 	PaymentStatus      string              `bson:"paymentStatus" json:"paymentStatus"`
