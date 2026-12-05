@@ -1,6 +1,6 @@
 import { currentUser } from "./accounts";
 import { digest, Env, payload, RequestError, str } from "./common";
-import { deliveryQuote } from "./delivery";
+import { deliveryQuote, pinPattern } from "./delivery";
 import { customBoxInvoiceTax, type InvoiceTax } from "./invoice-tax";
 import { calculateCheckoutGST, gstStateCode, invoiceTaxForProduct } from "../../laddu-zabardast-fe/src/lib/invoice-gst";
 import { getLadduBoxPack, ladduPiecesInPaise, LADDU_BOX_VARIETY_LIMIT } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
@@ -231,6 +231,22 @@ function creationReply(order: Order, status: number) {
   );
 }
 
+async function priceCheckout(env: Env, selection: unknown, pin: string, state: string) {
+  const stateCode = gstStateCode(state);
+  if (!stateCode) throw new RequestError("Enter a valid Indian delivery state for GST");
+  if (!pinPattern.test(pin)) throw new RequestError("Enter a valid six-digit Indian PIN code");
+  const items = await priceItems(env, selection);
+  const lineTotalsPaise = items.map(item => Math.round(item.price * 100) * item.quantity);
+  const subtotal = lineTotalsPaise.reduce((sum, amount) => sum + amount, 0);
+  if (!items.length || !Number.isSafeInteger(subtotal) || subtotal <= 0) {
+    throw new RequestError("Check your cart before placing the order");
+  }
+  const delivery = await deliveryQuote(env, pin, subtotal);
+  const gst = calculateCheckoutGST(items, stateCode, delivery.deliveryFee, delivery.orderDiscount);
+  if (!Number.isSafeInteger(gst.totalPaise) || gst.totalPaise <= 0) throw new RequestError("Invalid checkout total");
+  return { items, quote: { ...delivery, ...gst, lineTotalsPaise, subtotal: subtotal / 100 } };
+}
+
 async function create(
   request: Request,
   env: Env,
@@ -255,19 +271,6 @@ async function create(
   };
   const previous = await existing();
   if (previous) return previous;
-  const items = await priceItems(env, body.items);
-  const subtotal = items.reduce(
-    (sum, item) => sum + Math.round(item.price * 100) * item.quantity,
-    0
-  );
-  if (
-    !items.length ||
-    !Number.isSafeInteger(subtotal) ||
-    subtotal <= 0
-  )
-    throw new RequestError(
-      "product prices changed, refresh your cart before placing the order"
-    );
   const details = object(body.shippingDetails);
   const shipping = Object.fromEntries(
     [
@@ -289,11 +292,9 @@ async function create(
     !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(shipping.email)
   )
     throw new RequestError("invalid shipping details");
-  const stateCode = gstStateCode(shipping.state);
-  if (!stateCode) throw new RequestError("Enter a valid Indian delivery state for GST");
-  const quote = await deliveryQuote(env, shipping.postalCode || shipping.zip, subtotal);
+  const { items, quote } = await priceCheckout(env, body.items, shipping.postalCode || shipping.zip, shipping.state);
   if (!quote.serviceable) throw new RequestError("Delivery is unavailable for this PIN code");
-  const { gstPaise, totalPaise: cents } = calculateCheckoutGST(items, stateCode, quote.deliveryFee, quote.orderDiscount);
+  const { gstPaise, totalPaise: cents } = quote;
   if (cents !== Math.round(Number(body.totalAmount) * 100))
     throw new RequestError("The order total changed. Check your cart and delivery estimate before placing the order.", 409);
   const instructions = str(body.instructions);
@@ -317,7 +318,7 @@ async function create(
     totalAmount: cents / 100,
     taxExclusive: true,
     gstAmount: gstPaise / 100,
-    subtotal: subtotal / 100,
+    subtotal: quote.subtotal,
     deliveryFee: quote.deliveryFee,
     orderDiscount: quote.orderDiscount,
     deliveryZone: quote.zone,
@@ -386,8 +387,14 @@ export async function shoppingRoute(
 ): Promise<Response | undefined> {
   const list = /^\/(cart|wishlist)\/([^/]+)$/.exec(path);
   const detail = /^\/orders\/([^/]+)(?:\/(cancel|reorder))?$/.exec(path);
-  if (!list && !detail && !["/orders", "/create-order"].includes(path)) return;
+  if (!list && !detail && !["/orders", "/create-order", "/checkout/quote"].includes(path)) return;
   const user = await currentUser(request, env);
+  if (path === "/checkout/quote") {
+    if (request.method !== "POST") throw new RequestError("Method not allowed", 405);
+    const body = await payload(request, 64_000);
+    const { quote } = await priceCheckout(env, body.items, str(body.pin), str(body.state));
+    return Response.json(quote);
+  }
   if (list) {
     if (list[2] !== user.id)
       throw new RequestError("account does not match request", 403);

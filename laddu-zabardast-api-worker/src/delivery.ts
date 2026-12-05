@@ -1,5 +1,6 @@
 import { currentUser } from "./accounts";
 import { Env, payload, RequestError, str } from "./common";
+import prefixDays from "../../laddu-zabardast-be/src/delivery/delivery-days.json";
 
 interface Zone {
   prefix: string;
@@ -18,7 +19,7 @@ interface Offer {
   active: boolean;
 }
 
-const pinPattern = /^[1-9][0-9]{5}$/;
+export const pinPattern = /^[1-9][0-9]{5}$/;
 
 async function deliverySettings(env: Env) {
   const { results } = await env.DB.prepare(
@@ -31,10 +32,14 @@ async function deliverySettings(env: Env) {
 
 export async function deliveryQuote(env: Env, pin: string, subtotalPaise: number) {
   const { zones, offers } = await deliverySettings(env);
-  const zone = pinPattern.test(pin)
+  const valid = pinPattern.test(pin);
+  const zone = valid
     ? zones.filter(rule => pin.startsWith(rule.prefix))
       .reduce<Zone | undefined>((best, rule) => !best || best.prefix.length < rule.prefix.length ? rule : best, undefined)
     : undefined;
+  const configuredDays = valid ? Object.entries(prefixDays)
+    .filter(([prefix, days]) => pin.startsWith(prefix) && Number.isInteger(days) && days > 0)
+    .sort(([a], [b]) => b.length - a.length)[0]?.[1] : undefined;
   const fee = zone ? Math.round(zone.fee * 100) : 0;
   const available = offers.filter(offer => offer.active);
   const savings = (offer: Offer) => offer.type === "free_delivery"
@@ -44,9 +49,9 @@ export async function deliveryQuote(env: Env, pin: string, subtotalPaise: number
     .reduce<Offer | undefined>((best, rule) => !best || savings(rule) > savings(best) ? rule : best, undefined);
   return {
     zone: zone?.label ?? null,
-    minDays: zone?.minDays ?? null,
-    maxDays: zone?.maxDays ?? null,
-    serviceable: zones.length === 0 || !!zone,
+    minDays: configuredDays ?? zone?.minDays ?? null,
+    maxDays: configuredDays ?? zone?.maxDays ?? null,
+    serviceable: valid && (zones.length === 0 || !!zone || configuredDays !== undefined),
     deliveryFee: offer?.type === "free_delivery" ? 0 : fee / 100,
     orderDiscount: offer?.type === "order_discount" ? savings(offer) / 100 : 0,
     offerTitle: offer?.title ?? null,

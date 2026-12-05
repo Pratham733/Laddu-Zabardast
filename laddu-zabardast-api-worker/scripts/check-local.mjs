@@ -148,11 +148,18 @@ try {
       name: "Buyer",
       city: "Delhi",
       state: "Delhi",
+      postalCode: "110001",
       email: "buyer@example.com",
     },
     items: [{ productId: "p1", quantity: 2 }],
     paymentMethod: "cod",
   };
+  const checkoutInput = { pin: "110001", state: "Delhi", items: order.items };
+  assert.equal((await postJson("/checkout/quote", checkoutInput)).status, 401);
+  const checkoutQuote = await postJson("/checkout/quote", checkoutInput, session);
+  assert.equal(checkoutQuote.status, 200, await checkoutQuote.clone().text());
+  const pricedCheckout = await checkoutQuote.json();
+  assert.deepEqual([pricedCheckout.subtotal, pricedCheckout.igstPaise, pricedCheckout.totalPaise, pricedCheckout.minDays], [80, 400, 8400, 1]);
   const result = await postJson("/create-order", order, session);
   assert.equal(result.status, 201, await result.clone().text());
   const { orderId, order: placedOrder } = await result.json();
@@ -401,10 +408,15 @@ try {
   ], 0)).status, 200);
   const quote = (pin, subtotal) => api.fetch(`/delivery/quote?pin=${pin}&subtotal=${subtotal}`).then(res => res.json());
   const exact = await quote("110001", 1999.99);
-  assert.deepEqual([exact.zone, exact.minDays, exact.maxDays, exact.deliveryFee], ["Central Delhi", 1, 2, 75]);
+  assert.deepEqual([exact.zone, exact.minDays, exact.maxDays, exact.deliveryFee], ["Central Delhi", 1, 1, 75]);
   assert.equal((await quote("110002", 1999.99)).deliveryFee, 90);
   assert.equal((await quote("110001", 2000)).deliveryFee, 0);
-  assert.equal((await quote("201301", 2000)).serviceable, false);
+  for (const [pin, days] of [["110002", 1], ["201301", 2], ["302001", 3]]) {
+    const prefix = await quote(pin, 900);
+    assert.deepEqual([prefix.serviceable, prefix.minDays, prefix.maxDays], [true, days, days]);
+  }
+  assert.equal((await quote("400001", 2000)).serviceable, false);
+  assert.equal((await api.fetch("/delivery/quote?pin=11001&subtotal=900")).status, 400);
   const addonProduct = await postJson("/products/create", {
     name: "Sweetener add-ons", category: "laddu", price: 1000, imageUrl: "/example.jpg",
     sweetenerAddOns: { jaggery: 30, honey: 70 },
@@ -437,6 +449,8 @@ try {
     ...order, requestId: randomUUID(), totalAmount: 2562,
     shippingDetails: { ...order.shippingDetails, postalCode: "110001" }, items: sizeItems,
   };
+  const cartQuote = await (await postJson("/checkout/quote", { ...checkoutInput, items: sizeItems }, session)).json();
+  assert.equal(cartQuote.totalPaise, 256200);
   assert.equal((await postJson("/create-order", { ...withSizes, items: [{ ...sizeItems[1], packId: "removed" }] }, session)).status, 400);
   const sizedOrder = await postJson("/create-order", withSizes, session);
   assert.equal(sizedOrder.status, 201, await sizedOrder.clone().text());
