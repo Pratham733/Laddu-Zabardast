@@ -6,6 +6,7 @@ export type Address = {
   state: string;
   country: string;
   postalCode: string;
+  phone?: string;
   isDefault?: boolean;
 };
 

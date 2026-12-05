@@ -1,4 +1,6 @@
 import * as z from "zod";
+import { mobileNumber } from "./address";
+import { gstStateCode } from "@/lib/invoice-gst";
 
 export const ORDER_INSTRUCTIONS_LIMIT = 500;
 
@@ -6,9 +8,9 @@ export const checkoutSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1, "Name is required"),
   address: z.string().min(1, "Address is required"),
-  phone: z.string().min(10, "Phone number must be at least 10 digits"),
+  phone: mobileNumber,
   city: z.string().min(1, "City is required"),
-  state: z.string().trim().optional(),
+  state: z.string().trim().refine(state => !!gstStateCode(state), "Enter a valid Indian state or union territory."),
   postalCode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a six-digit Indian PIN code"),
   country: z.string().min(1, "Country is required"),
   instructions: z.string().trim().refine(
