@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient";
+import type { CartLineInput } from "@/packets/cart";
 
 export interface DeliveryZone {
   prefix: string;
@@ -28,10 +29,28 @@ export interface DeliveryQuote {
   offers: Pick<StoreOffer, "title" | "minimum" | "type" | "amount">[];
 }
 
+export interface CheckoutQuote extends DeliveryQuote {
+  subtotal: number;
+  gstPaise: number;
+  igstPaise: number;
+  cgstPaise: number;
+  sgstPaise: number;
+  totalPaise: number;
+  lineTotalsPaise: number[];
+}
+
 export const pinPattern = /^[1-9][0-9]{5}$/;
 
 export function getDeliveryQuote(pin: string, subtotal: number, signal?: AbortSignal) {
   return apiClient<DeliveryQuote>("/delivery/quote", { params: { pin, subtotal }, signal });
+}
+
+export function getCheckoutQuote(pin: string, state: string, items: CartLineInput[], signal?: AbortSignal) {
+  return apiClient<CheckoutQuote>("/checkout/quote", {
+    method: "POST",
+    body: JSON.stringify({ pin, state, items }),
+    signal,
+  });
 }
 
 export function getStoreRules<T>(section: "delivery" | "offers") {

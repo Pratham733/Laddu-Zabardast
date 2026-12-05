@@ -7,6 +7,12 @@ export class NativeConnectionError extends Error {
   }
 }
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
   responseType?: 'json' | 'text' | 'blob' | 'response' | 'download';
@@ -90,7 +96,7 @@ export async function apiClient<T = any>(
         errorMessage = errorText;
       }
     }
-    throw new Error(errorMessage);
+    throw new ApiError(errorMessage.trim(), response.status);
   }
 
   if (responseType === 'response' || responseType === 'download') {

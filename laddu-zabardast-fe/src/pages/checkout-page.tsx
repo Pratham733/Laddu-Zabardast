@@ -22,7 +22,7 @@ import { cartLineInput } from "@/packets/cart";
 import { SweetenerSelect } from "@/components/sweetener-select";
 import { priceProductLine, sweetenerOptions } from "@/lib/sweeteners";
 import { formatMoney } from "@/lib/store-display";
-import { calculateCheckoutGST, gstStateCode, invoiceTaxForProduct } from "@/lib/invoice-gst";
+import { gstStateCode } from "@/lib/invoice-gst";
 import { BoxContents } from "@/components/box-contents";
 import { createOrder } from "@/routes/orders";
 import { getAddresses, saveAddress } from "@/routes/address";
@@ -40,8 +40,9 @@ import {
 import { useCart, useAuth, toast } from "@/hooks";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoaderCircle, CreditCard, Landmark } from "lucide-react";
-import { DeliveryEstimate, useDeliveryQuote } from "@/components/delivery-estimate";
-import { getDeliveryQuote } from "@/routes/delivery";
+import { DeliveryEstimate, useCheckoutQuote } from "@/components/delivery-estimate";
+import { getCheckoutQuote, pinPattern } from "@/routes/delivery";
+import { ApiError } from "@/routes/apiClient";
 import Image from "next/image";
 
 import type { Address, CartItem } from "@/models";
@@ -177,24 +178,25 @@ export default function CheckoutPage() {
   });
 
   const pin = form.watch("postalCode").trim();
-  const estimate = useDeliveryQuote(pin, subtotal);
-  const { quote } = estimate;
   const stateCode = gstStateCode(form.watch("state"));
-  const gst = quote?.serviceable && stateCode ? calculateCheckoutGST(orderItems, stateCode, quote.deliveryFee, quote.orderDiscount) : undefined;
-  const total = gst ? gst.totalPaise / 100 : 0;
-  const displayedTotal = gst ? `₹${total.toFixed(2)}` : "—";
+  const estimate = useCheckoutQuote(pin, stateCode, orderItems.map(cartLineInput));
+  const { quote } = estimate;
+  const total = quote?.serviceable ? quote.totalPaise / 100 : 0;
+  const displayedTotal = quote?.serviceable ? `₹${total.toFixed(2)}` : "—";
   const deliveryAmount = quote?.serviceable
     ? quote.deliveryFee ? `₹${quote.deliveryFee.toFixed(2)}` : "Free"
     : estimate.loading ? "Checking…" : quote || estimate.failed ? "Unavailable" : "Enter PIN code";
   const deliveryStatus = estimate.loading ? "Checking delivery…"
     : quote && !quote.serviceable ? "Delivery is unavailable for this PIN code."
-    : !quote ? "Enter a six-digit PIN code to check delivery." : !stateCode ? "Enter your delivery state to calculate GST." : "";
-  const gstRows = gst ? [
-    { label: "Integrated GST (IGST)", paise: gst.igstPaise },
-    { label: "Central GST (CGST)", paise: gst.cgstPaise },
-    { label: "State GST (SGST)", paise: gst.sgstPaise },
+    : !pinPattern.test(pin) ? "Enter a six-digit PIN code to check delivery."
+    : !stateCode ? "Enter your delivery state to calculate GST."
+    : estimate.failed ? "Could not load your checkout total." : "";
+  const gstRows = quote?.serviceable ? [
+    { label: "Integrated GST (IGST)", paise: quote.igstPaise },
+    { label: "Central GST (CGST)", paise: quote.cgstPaise },
+    { label: "State GST (SGST)", paise: quote.sgstPaise },
   ].filter(row => row.paise > 0) : [];
-  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !gst;
+  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable || !quote?.serviceable;
 
   // Update default values if user loads after form init
   useEffect(() => {
@@ -226,6 +228,14 @@ export default function CheckoutPage() {
     form.clearErrors(["address", "city", "state", "postalCode", "country", "phone"]);
   }, [selectedAddress, chosenAddress, form, user?.phone]);
 
+  const persistAddress = async (address: Address) => {
+    const { addresses, addressId } = await saveAddress(address);
+    const saved = addresses.find(entry => entry.id === addressId);
+    if (!saved || saved.phone !== address.phone) throw new Error("The store could not confirm that your mobile number was saved. Please try again.");
+    setSavedAddresses(addresses);
+    setSelectedAddress(addressId);
+  };
+
   const handleSaveAddress = async () => {
     const values = form.getValues();
     if (!gstStateCode(values.state)) {
@@ -243,9 +253,7 @@ export default function CheckoutPage() {
     setSavingAddress(true);
     setAddressError("");
     try {
-      const { addresses, addressId } = await saveAddress({ ...chosenAddress, ...parsed.data });
-      setSavedAddresses(addresses);
-      setSelectedAddress(addressId);
+      await persistAddress({ ...chosenAddress, ...parsed.data });
       toast({ title: chosenAddress ? "Mobile number saved" : "Address saved" });
     } catch (error) {
       setAddressError(error instanceof Error ? error.message : "Could not save the address.");
@@ -264,35 +272,33 @@ export default function CheckoutPage() {
       router.push(`/login?redirect=/checkout`);
       return;
     }
-    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable || !quote?.serviceable || !gst) return;
+    if (!checkoutReady || orderItems.length === 0 || addressLoading || savingAddress || isProcessing || unavailable || !quote?.serviceable) return;
     setIsProcessing(true);
     setSubmitError("");
 
     try {
       const { instructions, ...shippingDetails } = data;
-      const latestQuote = await getDeliveryQuote(shippingDetails.postalCode, subtotal);
-      if (!latestQuote.serviceable || latestQuote.deliveryFee !== quote.deliveryFee || latestQuote.orderDiscount !== quote.orderDiscount) {
+      const lines = (buyNow ? orderItems : await syncCart()).map(cartLineInput);
+      const latestQuote = await getCheckoutQuote(shippingDetails.postalCode, shippingDetails.state, lines);
+      if (!latestQuote.serviceable || latestQuote.totalPaise !== quote.totalPaise ||
+        latestQuote.subtotal !== quote.subtotal || latestQuote.gstPaise !== quote.gstPaise ||
+        latestQuote.deliveryFee !== quote.deliveryFee || latestQuote.orderDiscount !== quote.orderDiscount ||
+        latestQuote.lineTotalsPaise.some((amount, index) => amount !== quote.lineTotalsPaise[index]) ||
+        JSON.stringify(lines) !== JSON.stringify(orderItems.map(cartLineInput))) {
         estimate.retry();
-        throw new Error("Delivery or offer details changed. Check the updated total before placing your order.");
+        throw new Error("Checkout details changed. Review the updated total and place your order again.");
+      }
+      if (chosenAddress && chosenAddress.phone !== shippingDetails.phone) {
+        await persistAddress({ ...chosenAddress, state: shippingDetails.state, phone: shippingDetails.phone });
       }
       const orderData = {
         shippingDetails,
         instructions,
-        items: orderItems.map(cartLineInput),
-        totalAmount: total,
+        items: lines,
+        totalAmount: latestQuote.totalPaise / 100,
         paymentMethod: paymentMethod,
       };
 
-      if (!buyNow) {
-        const synced = await syncCart();
-        const changed = synced.length !== orderItems.length || synced.some((line, index) => {
-          const previous = orderItems[index];
-          return previous.id !== line.id || previous.quantity !== line.quantity ||
-            Math.round(previous.price * 100) !== Math.round(line.price * 100) ||
-            invoiceTaxForProduct(previous.invoiceTax, previous.category)?.gstRate !== invoiceTaxForProduct(line.invoiceTax, line.category)?.gstRate;
-        });
-        if (changed) throw new Error("Your cart changed. Review the updated prices before placing the order.");
-      }
       const signature = JSON.stringify([user?.id, orderData]);
       if (attempt.current?.signature !== signature) {
         attempt.current = {signature, id: uuid()};
@@ -304,6 +310,7 @@ export default function CheckoutPage() {
       router.push(`/order-confirmation?orderId=${orderId}`);
     } catch (orderError) {
       console.error("Order creation error:", orderError);
+      if (orderError instanceof ApiError && orderError.status === 409) estimate.retry();
       setSubmitError(orderError instanceof Error ? orderError.message : "Your order could not be placed. Please try again. Your cart is still here.");
       setIsProcessing(false);
     }
@@ -343,14 +350,14 @@ export default function CheckoutPage() {
               <CardTitle className="text-lg sm:text-xl">Your Order</CardTitle>
             </CardHeader>
             <CardContent className="divide-y lg:max-h-[45vh] lg:overflow-y-auto">
-              {orderItems.map((item) => (
+              {orderItems.map((item, index) => (
                 <div key={item.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                   <Row className="items-start justify-between gap-3 text-sm">
                     <div className="min-w-0">
                       <p className="break-words font-medium">{item.quantity} × {item.name}</p>
                       <BoxContents box={item.box} />
                     </div>
-                    <span className="shrink-0 tabular-nums">{formatMoney(item.price * item.quantity)}</span>
+                    <span className="shrink-0 tabular-nums">{formatMoney(quote ? quote.lineTotalsPaise[index] / 100 : item.price * item.quantity)}</span>
                   </Row>
                   {!item.box && <SweetenerSelect product={item} value={item.sweetener} unavailable={item.sweetenerUnavailable}
                     disabled={isProcessing || item.packUnavailable} onChange={choice => {
@@ -370,7 +377,7 @@ export default function CheckoutPage() {
             <CardFooter className="flex-col items-start space-y-2 pt-4 border-t">
               <Row className="justify-between w-full">
                 <span>Subtotal</span>
-                <span>₹{subtotal.toFixed(2)}</span>
+                <span>₹{(quote?.subtotal ?? subtotal).toFixed(2)}</span>
               </Row>
               <Row className="justify-between w-full">
                 <span>Delivery</span>
@@ -566,7 +573,7 @@ export default function CheckoutPage() {
                         </FormItem>
                       )} />
                       {selectedAddress === "new" && <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
-                        {savingAddress ? "Saving address…" : "Save address"}
+                        {savingAddress ? "Saving address…" : "Save address and mobile number"}
                       </Button>}
                     </div>
                   )}

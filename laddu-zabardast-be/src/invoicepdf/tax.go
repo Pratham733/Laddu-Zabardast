@@ -85,10 +85,16 @@ func addedTax(net int64, rate float64, local bool) int64 {
 	return int64(math.Round(float64(net) * basisPoints / 10000))
 }
 
+type GSTPaise struct {
+	IGSTPaise int64 `json:"igstPaise"`
+	CGSTPaise int64 `json:"cgstPaise"`
+	SGSTPaise int64 `json:"sgstPaise"`
+}
+
 // ExclusiveGST uses the same calculations for checkout and the archived invoice.
-func ExclusiveGST(items []Item, state string) (float64, bool) {
+func ExclusiveGST(items []Item, state string) (GSTPaise, bool) {
 	tax := calculateTax(Document{Items: items, ShippingDetails: Shipping{State: state}, TaxExclusive: true})
-	return float64(tax.igst+tax.cgst+tax.sgst) / 100, tax.state != ""
+	return GSTPaise{IGSTPaise: tax.igst, CGSTPaise: tax.cgst, SGSTPaise: tax.sgst}, tax.state != ""
 }
 
 func calculateTax(order Document) invoiceTax {
