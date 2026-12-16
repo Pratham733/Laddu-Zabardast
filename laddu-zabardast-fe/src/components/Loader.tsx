@@ -1,10 +1,18 @@
+import Box from "@mui/material/Box";
 import React from 'react';
 
 const Loader = () => {
   return (
-    <div className="flex justify-center items-center min-h-screen">
-      <div className="animate-spin rounded-full h-32 w-32 border-t-4 border-blue-500"></div>
-    </div>
+    <Box sx={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center" }}>
+      <Box sx={{
+        height: "8rem",
+        width: "8rem",
+        animation: "spin 1s linear infinite",
+        borderRadius: "9999px",
+        borderTopWidth: "4px",
+        borderColor: "rgb(59 130 246)",
+      }}></Box>
+    </Box>
   );
 };
 

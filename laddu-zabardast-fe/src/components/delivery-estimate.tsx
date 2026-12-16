@@ -1,7 +1,9 @@
+import { pinPattern } from "@/constants/delivery";
+import Box from "@mui/material/Box";
 import { useCallback, useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/store-display";
-import { getCheckoutQuote, getDeliveryQuote, pinPattern, type CheckoutQuote, type DeliveryQuote } from "@/routes/delivery";
+import { getCheckoutQuote, getDeliveryQuote, type CheckoutQuote, type DeliveryQuote } from "@/routes/delivery";
 import type { CartLineInput } from "@/packets/cart";
 
 type Estimate<T extends DeliveryQuote> = { quote?: T; loading: boolean; failed?: boolean; retry: () => void };
@@ -49,7 +51,15 @@ export function DeliveryEstimate({ pin, subtotal, quote, loading, failed, retry 
   const offer = quote?.offers.filter(rule => rule.minimum > subtotal)
     .sort((a, b) => a.minimum - b.minimum)[0];
   if (!pin) return null;
-  return <div className="space-y-1 text-sm text-muted-foreground" aria-live="polite">
+  return <Box sx={{
+    "& > :not([hidden]) ~ :not([hidden])": {
+      marginTop: "0.25rem",
+      marginBottom: "0px",
+    },
+    fontSize: "0.875rem",
+    lineHeight: "1.25rem",
+    color: "hsl(var(--muted-foreground))",
+  }} aria-live="polite">
     {!pinPattern.test(pin) ? <p>Enter a six-digit Indian PIN code.</p> :
       loading ? <p>Checking delivery…</p> :
       failed ? <p>Couldn’t check delivery. <button type="button" className="underline" onClick={retry}>Try again</button></p> :
@@ -62,17 +72,23 @@ export function DeliveryEstimate({ pin, subtotal, quote, loading, failed, retry 
         {quote.offerTitle ? <p className="font-medium text-foreground">{quote.offerTitle} applied</p> :
           offer && <p>{offer.title} on orders of {formatMoney(offer.minimum)} or more.</p>}
       </>}
-  </div>;
+  </Box>;
 }
 
 export function ProductDeliveryCheck({ price }: { price: number }) {
   const [pin, setPin] = useState("");
   const estimate = useDeliveryQuote(pin, price);
-  return <div className="my-4 space-y-2">
+  return <Box sx={{
+    my: "1rem",
+    "& > :not([hidden]) ~ :not([hidden])": {
+      marginTop: "0.5rem",
+      marginBottom: "0px",
+    },
+  }}>
     <label htmlFor="product-delivery-pin" className="block text-sm font-medium">Check delivery PIN code</label>
     <Input id="product-delivery-pin" inputMode="numeric" maxLength={6} autoComplete="postal-code"
       placeholder="Enter PIN code" className="h-11 max-w-xs" value={pin}
       onChange={event => setPin(event.target.value.replace(/[^0-9]/g, ""))} />
     <DeliveryEstimate pin={pin} subtotal={price} {...estimate} />
-  </div>;
+  </Box>;
 }

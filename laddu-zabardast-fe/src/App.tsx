@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks';
@@ -44,9 +45,9 @@ function RequireAuth({ children, admin = false }: { children: React.ReactNode; a
   const location = useLocation();
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[60vh]">
+      <Box sx={{ display: "flex", minHeight: "60vh", alignItems: "center", justifyContent: "center" }}>
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      </Box>
     );
   }
   if (!user) {
@@ -63,9 +64,9 @@ function RedirectIfAuth({ children }: { children: React.ReactNode }) {
   const params = new URLSearchParams(location.search);
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-[60vh]">
+      <Box sx={{ display: "flex", minHeight: "60vh", alignItems: "center", justifyContent: "center" }}>
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      </Box>
     );
   }
   if (user) {

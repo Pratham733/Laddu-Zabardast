@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
@@ -42,7 +43,10 @@ export function GoogleSignIn({ from, returnTo, connected = false, disabled = fal
     }
   }
 
-  return <div className="space-y-2">
+  return <Box sx={{ "& > :not([hidden]) ~ :not([hidden])": {
+      marginTop: "0.5rem",
+      marginBottom: "0px",
+    } }}>
     {enabled && <button type="button" disabled={opening || disabled} onClick={openGoogle}
       className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] hover:bg-[#f2f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
       <img src="/images/google-signin.png" alt="" width={18} height={18} className="shrink-0" />
@@ -50,5 +54,5 @@ export function GoogleSignIn({ from, returnTo, connected = false, disabled = fal
     </button>}
     {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-  </div>;
+  </Box>;
 }
