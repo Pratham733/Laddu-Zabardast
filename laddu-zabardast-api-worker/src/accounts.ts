@@ -1,3 +1,4 @@
+import { pinStateOptions, stateForAddress, stateMatchesPin } from "../../laddu-zabardast-fe/src/lib/pin-state";
 import bcrypt from "bcryptjs";
 import {
   digest,
@@ -302,14 +303,18 @@ export async function accountRoute(
   else if (method === "POST" || method === "PUT") {
     const phone = str(body.phone);
     if (phone && !/^\+?\d{10,15}$/.test(phone)) throw new RequestError("Enter a valid mobile number");
+    const postalCode = str(body.postalCode);
+    const submittedState = str(body.state);
+    if (!pinStateOptions(postalCode).length) throw new RequestError("Enter a recognised Indian PIN code");
+    if (!stateMatchesPin(postalCode, submittedState)) throw new RequestError("State must match the PIN code");
     const item = {
       id,
       _id: id,
       label: str(body.label),
       street: str(body.street),
       city: str(body.city),
-      state: str(body.state),
-      postalCode: str(body.postalCode),
+      state: stateForAddress(postalCode, submittedState),
+      postalCode,
       phone: phone || addresses[index]?.phone,
       country: str(body.country),
       isDefault: body.isDefault === true || !addresses.length,
