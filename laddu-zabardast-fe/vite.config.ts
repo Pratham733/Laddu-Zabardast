@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
@@ -17,7 +17,7 @@ export default defineConfig({
   optimizeDeps: {
     include: ['react-router-dom'],
   },
-  server: { port: 7000 },
+  server: { port: 7000, fs: { allow: [searchForWorkspaceRoot(__dirname), path.resolve(__dirname, '../laddu-zabardast-be/src/delivery')] } },
   build: { outDir: 'dist' },
 });
 
