@@ -1,9 +1,18 @@
+import Box from "@mui/material/Box";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="container mx-auto px-4 py-8 md:px-6 md:py-12">
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "3rem",
+      },
+      px: "1rem",
+      py: "2rem",
+    }]}>
       <Card className="max-w-3xl mx-auto">
         <CardHeader>
           <h1 className="text-3xl font-bold text-gradient">Laddu Zabardast Privacy Policy</h1>
@@ -66,6 +75,6 @@ export default function PrivacyPolicyPage() {
           </p>
         </CardContent>
       </Card>
-    </div>
+    </Box>
   );
 }

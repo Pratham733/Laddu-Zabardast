@@ -9,18 +9,17 @@ export async function saveInvoice(response: Response, orderId: string): Promise<
   }
   const filename = response.headers.get("content-disposition")?.match(/filename="(invoice-\d{14}\.pdf)"/i)?.[1]
     ?? `invoice-${orderId.replace(/[^a-zA-Z0-9-]/g, "")}.pdf`;
-  await saveDownload(response, filename);
+  await saveDownload(await response.blob(), filename);
 }
 
 export async function saveInvoiceArchive(response: Response, month: string): Promise<void> {
   if (!response.headers.get("content-type")?.includes("application/zip")) {
     throw new Error("The server did not return an invoice archive.");
   }
-  await saveDownload(response, `invoices-${month}.zip`);
+  await saveDownload(await response.blob(), `invoices-${month}.zip`);
 }
 
-async function saveDownload(response: Response, filename: string): Promise<void> {
-  const blob = await response.blob();
+export async function saveDownload(blob: Blob, filename: string): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();

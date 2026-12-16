@@ -1,9 +1,11 @@
 // /src/app/login/page.tsx
 
+import Box from "@mui/material/Box";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { useState, useEffect } from "react";
 import { safeReturnTo } from "@/lib/navigation";
-import { Container, Column, Row, Box } from "@/components/ui/layout";
+
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -38,9 +40,30 @@ import { loginSchema, type LoginFormValues } from "@/schema";
 
 // Impressive Lamp SVG component
 const ImpressiveLamp = () => (
-  <Column className="items-center mb-4 relative select-none">
+  <Box sx={{
+    position: "relative",
+    marginBottom: "1rem",
+    display: "flex",
+    userSelect: "none",
+    flexDirection: "column",
+    alignItems: "center",
+  }}>
     {/* Ambient Glow Background */}
-    <Box className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200px] h-[200px] bg-yellow-100/30 rounded-full blur-3xl animate-pulse" />
+    <Box sx={{
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      height: "200px",
+      width: "200px",
+      "--tw-translate-x": "-50%",
+      "--tw-translate-y": "-50%",
+      transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+      animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+      borderRadius: "9999px",
+      backgroundColor: "rgb(254 249 195 / 0.3)",
+      "--tw-blur": "blur(64px)",
+      filter: "var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)",
+    }} />
 
     <svg
       width="120"
@@ -126,9 +149,31 @@ const ImpressiveLamp = () => (
     </svg>
 
     {/* Additional Light Rays */}
-    <Box className="absolute top-[60px] left-1/2 -translate-x-1/2 w-[2px] h-[80px] bg-gradient-to-b from-yellow-200/50 to-transparent transform -rotate-15" />
-    <Box className="absolute top-[60px] left-1/2 -translate-x-1/2 w-[2px] h-[80px] bg-gradient-to-b from-yellow-200/50 to-transparent transform rotate-15" />
-  </Column>
+    <Box sx={{
+      transform: "rotate(-15deg)",
+      position: "absolute",
+      top: "60px",
+      left: "50%",
+      height: "80px",
+      width: "2px",
+      backgroundImage: "linear-gradient(to bottom, var(--tw-gradient-stops))",
+      "--tw-gradient-from": "rgb(254 240 138 / 0.5) var(--tw-gradient-from-position)",
+      "--tw-gradient-stops": "var(--tw-gradient-from), var(--tw-gradient-to)",
+      "--tw-gradient-to": "transparent var(--tw-gradient-to-position)",
+    }} />
+    <Box sx={{
+      transform: "rotate(15deg)",
+      position: "absolute",
+      top: "60px",
+      left: "50%",
+      height: "80px",
+      width: "2px",
+      backgroundImage: "linear-gradient(to bottom, var(--tw-gradient-stops))",
+      "--tw-gradient-from": "rgb(254 240 138 / 0.5) var(--tw-gradient-from-position)",
+      "--tw-gradient-stops": "var(--tw-gradient-from), var(--tw-gradient-to)",
+      "--tw-gradient-to": "transparent var(--tw-gradient-to-position)",
+    }} />
+  </Box>
 );
 
 // Add these styles to your globals.css
@@ -270,13 +315,31 @@ export default function LoginPage() {
   };
 
   return (
-    <Container className="px-4 py-12 md:px-6 md:py-20 flex justify-center items-center min-h-[70vh]">
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "5rem",
+      },
+      display: "flex",
+      minHeight: "70vh",
+      alignItems: "center",
+      justifyContent: "center",
+      px: "1rem",
+      py: "3rem",
+    }]}>
       <Card className="w-full max-w-md shadow-lg relative overflow-visible">
         {/* Impressive Lamp */}
-        <Box className="absolute left-1/2 -top-32 transform -translate-x-1/2 z-20">
+        <Box sx={{
+          position: "absolute",
+          left: "50%",
+          top: "-8rem",
+          zIndex: 20,
+          "--tw-translate-x": "-50%",
+          transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+        }}>
           <ImpressiveLamp />
         </Box>
-        <Box className="relative z-10">
+        <Box sx={{ position: "relative", zIndex: 10 }}>
           <CardHeader className="text-center">
             <CardTitle className="text-2xl font-bold flex items-center justify-center gap-2">
               <LogIn className="h-6 w-6" /> Login
@@ -322,7 +385,7 @@ export default function LoginPage() {
                         <Lock className="h-4 w-4" /> Password
                       </FormLabel>
                       <FormControl>
-                        <Box className="relative">
+                        <Box sx={{ position: "relative" }}>
                           <Input
                             type={showPassword ? "text" : "password"}
                             placeholder="Your password"
@@ -347,11 +410,11 @@ export default function LoginPage() {
                     </FormItem>
                   )}
                 />
-                <div className="text-right">
+                <Box sx={{ textAlign: "right" }}>
                   <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">
                     Forgot password?
                   </Link>
-                </div>
+                </Box>
                 <SubmitButton variant="outline"
                   type="submit"
                   className="w-full h-8 px-3 py-1 rounded-full text-sm font-semibold flex flex-row items-center justify-center gap-2"
@@ -373,7 +436,18 @@ export default function LoginPage() {
             <GoogleSignIn from="login" returnTo={returnTo} disabled={isLoading} />
 
             <Separator />
-            <Row className="text-center text-sm items-center justify-center gap-1 flex-wrap mt-2">
+            <Box sx={{
+              marginTop: "0.5rem",
+              display: "flex",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.25rem",
+              textAlign: "center",
+              fontSize: "0.875rem",
+              lineHeight: "1.25rem",
+            }}>
               Don't have an account?
               <Link href={`/signup?redirect=${encodeURIComponent(returnTo)}`}>
                 <Button className="h-7 px-3 py-1 rounded-full text-sm font-medium align-middle ml-1">
@@ -381,10 +455,10 @@ export default function LoginPage() {
                   Sign Up
                 </Button>
               </Link>
-            </Row>
+            </Box>
           </CardContent>
         </Box>
       </Card>
-    </Container>
+    </Box>
   );
 }

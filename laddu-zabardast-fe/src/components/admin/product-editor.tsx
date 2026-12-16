@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import { Loader2, ImagePlus } from "lucide-react";
@@ -171,39 +172,44 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
       <DialogHeader><DialogTitle>{product ? "Edit product" : "Add product"}</DialogTitle><DialogDescription>Set the details customers see in your store.</DialogDescription></DialogHeader>
       <form onSubmit={submit} aria-busy={saving}>
         <fieldset disabled={saving} className="space-y-4">
-          <div><Label htmlFor="product-name">Product name</Label><Input id="product-name" className="mt-1 h-11" value={values.name} onChange={e => change("name", e.target.value)} required maxLength={150} placeholder="e.g. Besan Laddu" /></div>
-          <div className="grid grid-cols-2 gap-4">
-            <div><Label htmlFor="product-price">{isLaddu ? "Price per box (₹)" : "Base price (₹)"}</Label><Input id="product-price" className="mt-1 h-11" type="number" min="0.01" step="0.01" value={values.price} onChange={e => change("price", e.target.value)} required /></div>
-            <div><Label htmlFor="product-category">Category</Label><select id="product-category" className={`mt-1 ${adminSelect}`} value={values.category} onChange={e => change("category", e.target.value)}><option value="laddu">Laddus</option><option value="pickle">Pickles</option><option value="gift">Gift boxes</option></select></div>
-          </div>
+          <Box><Label htmlFor="product-name">Product name</Label><Input id="product-name" className="mt-1 h-11" value={values.name} onChange={e => change("name", e.target.value)} required maxLength={150} placeholder="e.g. Besan Laddu" /></Box>
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "1rem" }}>
+            <Box><Label htmlFor="product-price">{isLaddu ? "Price per box (₹)" : "Base price (₹)"}</Label><Input id="product-price" className="mt-1 h-11" type="number" min="0.01" step="0.01" value={values.price} onChange={e => change("price", e.target.value)} required /></Box>
+            <Box><Label htmlFor="product-category">Category</Label><select id="product-category" className={`mt-1 ${adminSelect}`} value={values.category} onChange={e => change("category", e.target.value)}><option value="laddu">Laddus</option><option value="pickle">Pickles</option><option value="gift">Gift boxes</option></select></Box>
+          </Box>
           <fieldset className="space-y-2 rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">Invoice tax details</legend>
             <p className="text-xs text-muted-foreground">GST is added at checkout. {isLaddu ? "Laddus use HSN 21069099 and 5% GST when both fields are blank." : "Set the applicable HSN/SAC and GST rate for this product."}</p>
-            <div className="grid grid-cols-2 items-end gap-3">
-              <div className="min-w-0"><Label htmlFor="product-hsn">HSN/SAC code</Label><Input id="product-hsn" className="mt-1 h-11" inputMode="numeric" maxLength={8}
-                value={hsn} onChange={event => setHSN(event.target.value)} /></div>
-              <div className="min-w-0"><Label htmlFor="product-gst-rate">GST rate (%)</Label><Input id="product-gst-rate" className="mt-1 h-11" type="number" min="0" max="100" step="0.01"
-                value={gstRate} onChange={event => setGSTRate(event.target.value)} /></div>
-            </div>
+            <Box sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              alignItems: "flex-end",
+              gap: "0.75rem",
+            }}>
+              <Box sx={{ minWidth: "0px" }}><Label htmlFor="product-hsn">HSN/SAC code</Label><Input id="product-hsn" className="mt-1 h-11" inputMode="numeric" maxLength={8}
+                value={hsn} onChange={event => setHSN(event.target.value)} /></Box>
+              <Box sx={{ minWidth: "0px" }}><Label htmlFor="product-gst-rate">GST rate (%)</Label><Input id="product-gst-rate" className="mt-1 h-11" type="number" min="0" max="100" step="0.01"
+                value={gstRate} onChange={event => setGSTRate(event.target.value)} /></Box>
+            </Box>
           </fieldset>
           {values.category === "laddu" && <fieldset className="rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">Optional sweetener add-ons</legend>
             <p className="mb-3 text-xs text-muted-foreground">Enter the amount added to the base price. Leave jaggery blank to include it in the base price. Leave other options blank to hide them.</p>
-            <div className="grid grid-cols-2 gap-3">
-              {addOnOptions.map(option => <div key={option}>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.75rem" }}>
+              {addOnOptions.map(option => <Box key={option}>
                 <Label htmlFor={`price-${option}`}>{SWEETENERS[option]} add-on (₹)</Label>
                 <Input id={`price-${option}`} type="number" step="0.01" className="mt-1 h-11"
                   value={variantPrices[option]} onChange={event => setVariantPrices(current => ({ ...current, [option]: event.target.value }))} />
-              </div>)}
-            </div>
+              </Box>)}
+            </Box>
           </fieldset>}
           <fieldset className="rounded-lg border px-3 pb-2">
             <legend className="px-1 text-sm font-semibold">Home collections</legend>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-orange-700" checked={values.bestSeller} onChange={event => change("bestSeller", event.target.checked)} />Best Sellers</label>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-orange-700" checked={values.newArrival} onChange={event => change("newArrival", event.target.checked)} />New Arrivals</label>
           </fieldset>
-          <div className="grid grid-cols-2 items-end gap-4">
-            <div>
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", alignItems: "flex-end", gap: "1rem" }}>
+            <Box>
               <Label htmlFor="product-quantity-type">{isLaddu ? "Quantity type" : "Quantity type (optional)"}</Label>
               <select id="product-quantity-type" className={`mt-1 ${adminSelect}`} value={quantity.type}
                 disabled={isLaddu}
@@ -212,25 +218,33 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
                 <option value="box">Box</option>
                 {!isLaddu && <option value="weight">Weight</option>}
               </select>
-            </div>
-            <div>
+            </Box>
+            <Box>
               <Label htmlFor="product-quantity">{quantity.type === "box" ? "Items per box" : quantity.type === "weight" ? "Weight (kg)" : "Quantity"}</Label>
               <Input id="product-quantity" className="mt-1 h-11" type="number" value={quantity.value}
                 min={quantity.type === "box" ? 1 : 0} step={quantity.type === "box" ? 1 : "any"}
                 disabled={!quantity.type} required={!!quantity.type}
                 placeholder={quantity.type === "box" ? "e.g. 9" : quantity.type === "weight" ? "e.g. 0.5" : undefined}
                 onChange={event => setEditedQuantity({ type: quantity.type, value: event.target.value })} />
-            </div>
+            </Box>
             {isLaddu && pieceCount && Number.isFinite(basePrice) && basePrice > 0 && <p className="col-span-2 text-sm text-muted-foreground">{ladduPiecePriceLabel({ count: pieceCount, price: basePrice })}</p>}
             {!isLaddu && !editedQuantity && savedLabel && !quantity.type && <p className="col-span-2 text-sm text-muted-foreground">
               Current quantity label: {savedLabel}{" "}
               <button type="button" className="underline" onClick={() => setEditedQuantity({ type: "", value: "" })}>Clear label</button>
             </p>}
-          </div>
+          </Box>
           <fieldset className="space-y-3 rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">Additional sizes (optional)</legend>
             <p className="text-xs text-muted-foreground">Set a price for each additional size. Sweetener add-ons apply to every size.</p>
-            {packs.map((pack, index) => <div className="grid grid-cols-2 items-end gap-2 rounded-lg border p-2" key={pack.id}>
+            {packs.map((pack, index) => <Box sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              alignItems: "flex-end",
+              gap: "0.5rem",
+              borderRadius: "var(--radius)",
+              borderWidth: "1px",
+              padding: "0.5rem",
+            }} key={pack.id}>
               <label className="min-w-0 text-sm">{isLaddu ? "Items per box" : "Size label"}<Input className="mt-1 h-11" required maxLength={36}
                 type={isLaddu ? "number" : "text"} min={isLaddu ? 1 : undefined} step={isLaddu ? 1 : undefined}
                 value={isLaddu ? pack.label.replace(/^box of\s+/i, "") : pack.label} placeholder={isLaddu ? "e.g. 16" : "e.g. 1kg or Box of 16"}
@@ -242,34 +256,42 @@ export function ProductEditor({ product, onClose, onSave }: Props) {
                 onChange={event => setPacks(current => current.map(item => item.id === pack.id ? { ...item, price: event.target.value } : item))} /></label>
               <Button type="button" variant="ghost" className="col-span-2 justify-self-start" aria-label={`Remove size ${index + 1}`}
                 onClick={() => setPacks(current => current.filter(item => item.id !== pack.id))}>Remove size</Button>
-            </div>)}
+            </Box>)}
             <Button type="button" variant="outline" disabled={packs.length >= 20}
               onClick={() => setPacks(current => [...current, { id: crypto.randomUUID(), label: "", price: "" }])}>Add size</Button>
           </fieldset>
-          <div><Label htmlFor="product-description">Description</Label><Textarea id="product-description" className="mt-1 min-h-24" value={values.description} onChange={e => change("description", e.target.value)} required /></div>
+          <Box><Label htmlFor="product-description">Description</Label><Textarea id="product-description" className="mt-1 min-h-24" value={values.description} onChange={e => change("description", e.target.value)} required /></Box>
           <FoodDetailsEditor hasVariants={values.category === "laddu"} shared={food.shared} variants={food.variants}
             onChange={(shared, variants) => setFood({ shared, variants })} />
-          <div className="space-y-3 rounded-xl border p-4">
+          <Box sx={{
+            "& > :not([hidden]) ~ :not([hidden])": {
+              marginTop: "0.75rem",
+              marginBottom: "0px",
+            },
+            borderRadius: "0.75rem",
+            borderWidth: "1px",
+            padding: "1rem",
+          }}>
             <h3 className="text-sm font-semibold">Product image</h3>
             {(file ? preview : values.imageUrl) && <Image src={file ? preview : values.imageUrl} alt="Product image preview" width={96} height={96} className="h-24 w-24 rounded-xl border object-cover" />}
             <input ref={fileInput} id="product-image-file" type="file" hidden
               accept="image/jpeg,image/png,image/webp" onChange={chooseImage} />
-            <div className="flex flex-wrap items-center gap-2">
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
               <Button type="button" variant="outline" className="h-11 rounded-xl shadow-none" onClick={() => fileInput.current?.click()}>
                 <ImagePlus aria-hidden="true" />{file ? "Choose another photo" : "Choose from device"}
               </Button>
               {file && <Button type="button" variant="ghost" className="h-11 rounded-xl" onClick={clearImage}>Remove selection</Button>}
-            </div>
+            </Box>
             <p className="break-all text-xs text-muted-foreground">{file ? file.name : "JPG, PNG or WebP, up to 10 MB."}</p>
             {imageError && <p role="alert" className="text-sm text-destructive">{imageError}</p>}
-            {!file && <div>
+            {!file && <Box>
               <Label htmlFor="product-image-url">Or enter an image URL</Label>
               <Input id="product-image-url" className="mt-1 h-11" value={values.imageUrl} onChange={e => change("imageUrl", e.target.value)} placeholder="https://… or /images/…" />
-            </div>}
-          </div>
+            </Box>}
+          </Box>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm"><input type="checkbox" checked={values.available} onChange={e => change("available", e.target.checked)} className="h-4 w-4 accent-orange-700" />Available for customers to order</label>
           {error && <p role="alert" className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-          <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button type="submit" className={adminAction}>{saving && <Loader2 className="animate-spin" />}{uploading ? "Uploading photo…" : saving ? "Saving…" : product ? "Save product" : "Add product"}</Button></div>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", borderTopWidth: "1px", paddingTop: "1rem" }}><Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button><Button type="submit" className={adminAction}>{saving && <Loader2 className="animate-spin" />}{uploading ? "Uploading photo…" : saving ? "Saving…" : product ? "Save product" : "Add product"}</Button></Box>
         </fieldset>
       </form>
     </DialogContent>

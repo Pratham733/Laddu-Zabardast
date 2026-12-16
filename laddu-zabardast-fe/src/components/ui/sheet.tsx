@@ -1,6 +1,7 @@
 
 "use client"
 
+import { LayoutSlot } from "@/components/ui/layout";
 import * as React from "react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -100,8 +101,8 @@ const SheetHeader = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
+  <LayoutSlot
+    utilityClasses={cn(
       "flex flex-col space-y-2 text-center sm:text-left",
       className
     )}
@@ -114,8 +115,8 @@ const SheetFooter = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
+  <LayoutSlot
+    utilityClasses={cn(
       "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
       className
     )}

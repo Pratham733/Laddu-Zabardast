@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import React, { useState, useEffect, useMemo } from "react";
 import { AuthProvider } from "@/context/auth-context";
 import { StorefrontProvider } from "@/context/storefront-context";
@@ -136,7 +137,15 @@ export function ClientLayout({ children }: ClientLayoutProps) {
           <CartProvider>
             <WishlistProvider>
               <StorefrontProvider>
-                <div className={`relative min-h-screen flex flex-col ${isAccountPage ? "" : "bg-background"} ${showMobileNav ? "[--mobile-nav-height:calc(4rem+1px+env(safe-area-inset-bottom))] pb-[var(--mobile-nav-height)]" : ""}`}>
+                <Box sx={{
+                  position: "relative",
+                  minHeight: "100vh",
+                  display: "flex",
+                  flexDirection: "column",
+                  backgroundColor: isAccountPage ? undefined : "hsl(var(--background))",
+                  "--mobile-nav-height": showMobileNav ? "calc(4rem + 1px + env(safe-area-inset-bottom))" : undefined,
+                  paddingBottom: showMobileNav ? "var(--mobile-nav-height)" : undefined,
+                }}>
                   {isAccountPage && <BackgroundLaddu />}
                   {!isAccountPage && <Navbar />}
                   <main className={`flex-1 container mx-auto relative ${hasCheckoutBar ? "z-20" : "z-10"} ${isAccountPage ? "px-4 py-8" : "px-0 py-4 sm:px-4 sm:py-8"}`}>
@@ -159,7 +168,7 @@ export function ClientLayout({ children }: ClientLayoutProps) {
                       </Link>;
                     })}
                   </nav>}
-                </div>
+                </Box>
                 <Toaster />
               </StorefrontProvider>
             </WishlistProvider>

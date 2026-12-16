@@ -1,3 +1,4 @@
+import { layoutMedia } from "@/constants/layout";
 import { useStorefront } from "@/context/storefront-context";
 //src/components/layout/navbar.tsx
 
@@ -17,14 +18,12 @@ import {
   UserPlus,
   ShieldCheck,
   Heart,
-  X,
 } from "lucide-react";
-import { Button, Box, Typography, CircularProgress } from "@mui/material";
+import { Button, Box } from "@mui/material";
 import { Input } from "@/components/ui/input";
 import { useCart, useAuth, toast } from "@/hooks";
 import { Badge } from "@/components/ui/badge";
-import { useEffect, useState, useRef } from "react";
-import { useTheme } from "next-themes";
+import { useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Sheet,
@@ -38,10 +37,9 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useRouter, usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { searchProducts } from "@/queries";
-import type { Product } from "@/types";
 import { cn } from "@/lib/utils"; // Import cn utility
 import { CoolMode } from "@/components/animations/CoolMode";
+import { NavbarSearch } from "./navbar-search";
 import { ScrollProgress } from "@/components/layout/ScrollProgress";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Meteors } from "@/components/magicui/meteors";
@@ -55,47 +53,11 @@ const interactiveVariants = {
 export function Navbar() {
   const { hiddenShortcuts } = useStorefront();
   const { cart } = useCart();
-  const { user, token, setToken, logout, isUserAdmin } = useAuth(); // Use auth context with logout
+  const { user, token, logout, isUserAdmin } = useAuth();
   const router = useRouter(); // Initialize router
   const pathname = usePathname(); // Get current pathname
-  const [itemCount, setItemCount] = useState(0);
-  const [isClient, setIsClient] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<Product[]>([]);
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const itemCount = cart.reduce((count, item) => count + item.quantity, 0);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
-  const { resolvedTheme } = useTheme();
-  const isDark = isClient && resolvedTheme === "dark";
-  const searchBorderColor = "rgba(255, 255, 255, 0.72)";
-
-  // Handle outside click to close suggestions dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(event.target as Node)
-      ) {
-        setIsPopoverOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    setIsClient(true); // Ensure this runs only on the client
-  }, []);
-
-  useEffect(() => {
-    if (isClient) {
-      setItemCount(cart.reduce((count, item) => count + item.quantity, 0));
-    }
-  }, [cart, isClient]);
 
   // Use the logout function from AuthContext and redirect to /login
   const handleLogout = async () => {
@@ -111,72 +73,9 @@ export function Navbar() {
     router.push("/login");
   };
 
-  // Function to handle search submission (navigating to search page)
-  const handleSearchSubmit = (query: string) => {
-    setIsPopoverOpen(false); // Close popover on submit
-    setSearchQuery(""); // Clear input after submit
-    if (query.trim()) {
-      router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-    }
-  };
-
-  useEffect(() => {
-    const query = searchQuery.trim();
-    setSuggestions([]);
-    setIsSearching(Boolean(query));
-    if (!query) return;
-    let active = true;
-    const timer = setTimeout(async () => {
-      try {
-        const { products } = await searchProducts(query);
-        if (active) setSuggestions(products ?? []);
-      } catch {
-        if (active) setSuggestions([]);
-      } finally {
-        if (active) setIsSearching(false);
-      }
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [searchQuery]);
-
-  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(event.target.value);
-    setIsPopoverOpen(true);
-  };
-
-  // Handle clicking a suggestion
-  const handleSuggestionClick = (productName: string) => {
-    setSearchQuery(productName); // Fill input with suggestion
-    setIsPopoverOpen(false);
-    setSuggestions([]);
-    handleSearchSubmit(productName); // Submit search immediately on click
-  };
-
-  // Handle input focus
-  const handleFocus = () => {
-    setIsPopoverOpen(true);
-  };
-
-  // Clear timeouts on unmount & add Cmd+K keyboard shortcut
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        setIsPopoverOpen((prev) => !prev);
-      }
-      if (e.key === "Escape") {
-        setIsPopoverOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
+  function navigateToSearch(query: string) {
+    router.push(`/search?q=${encodeURIComponent(query)}`);
+  }
 
   // Function to handle navigation to protected routes
   const handleProtectedRoute = (path: string) => {
@@ -203,10 +102,23 @@ export function Navbar() {
         // Apply gradient background from footer
         className="sticky top-0 z-50 w-full border-b border-white/10 bg-orange-600 text-white"
       >
-        <div className="container flex h-16 items-center justify-between gap-2 px-4 md:px-6">
-          <div className="flex shrink-0 items-center gap-4 md:gap-6">
-            <div className="flex items-center gap-4">
-              <motion.div
+        <Box sx={{
+          width: "100%",
+          [layoutMedia.sm]: { maxWidth: "640px" },
+          [layoutMedia.md]: { maxWidth: "768px", paddingLeft: "1.5rem", paddingRight: "1.5rem" },
+          [layoutMedia.lg]: { maxWidth: "1024px" },
+          [layoutMedia.xl]: { maxWidth: "1280px" },
+          [layoutMedia.xxl]: { maxWidth: "1536px" },
+          display: "flex",
+          height: "4rem",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "0.5rem",
+          px: "1rem",
+        }}>
+          <Box sx={{ display: "flex", flexShrink: 0, alignItems: "center", gap: "1rem", [layoutMedia.md]: { gap: "1.5rem" } }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+              <Box component={motion.div}
                 variants={interactiveVariants}
                 whileHover="hover"
                 whileTap="tap"
@@ -221,7 +133,16 @@ export function Navbar() {
                   }
                   className="flex shrink-0 items-center gap-2.5 md:mr-2"
                 >
-                  <div className="h-12 w-12 rounded-full bg-white flex items-center justify-center overflow-hidden">
+                  <Box sx={{
+                    display: "flex",
+                    height: "3rem",
+                    width: "3rem",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                    borderRadius: "9999px",
+                    backgroundColor: "rgb(255 255 255)",
+                  }}>
                     <Image
                       src="/images/logo.png"
                       alt="Laddu Zabardast Logo"
@@ -229,15 +150,15 @@ export function Navbar() {
                       height={40}
                       className="object-cover"
                     />
-                  </div>
+                  </Box>
                 </Link>
-              </motion.div>
+              </Box>
 
               {Boolean(
                 user && pathname !== "/login" && pathname !== "/signup",
               ) && (
                 <nav className="hidden items-center gap-6 text-sm font-medium md:flex">
-                  <motion.div
+                  <Box component={motion.div}
                     variants={interactiveVariants}
                     whileHover="hover"
                     whileTap="tap"
@@ -253,8 +174,8 @@ export function Navbar() {
                         <span className="absolute -inset-x-2 -inset-y-1 scale-75 bg-white/10 opacity-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 rounded-lg -z-10"></span>
                       </span>
                     </Link>
-                  </motion.div>
-                  <motion.div
+                  </Box>
+                  <Box component={motion.div}
                     variants={interactiveVariants}
                     whileHover="hover"
                     whileTap="tap"
@@ -270,381 +191,30 @@ export function Navbar() {
                         <span className="absolute -inset-x-2 -inset-y-1 scale-75 bg-white/10 opacity-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 rounded-lg -z-10"></span>
                       </span>
                     </Link>
-                  </motion.div>
+                  </Box>
                 </nav>
               )}
-            </div>
-          </div>
+            </Box>
+          </Box>
 
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-4">
+          <Box sx={{
+            display: "flex",
+            minWidth: "0px",
+            flex: "1 1 0%",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: "0.5rem",
+            [layoutMedia.sm]: { gap: "1rem" },
+          }}>
             {Boolean(
               user && pathname !== "/login" && pathname !== "/signup",
             ) && (
               <>
-                <Box
-                  ref={searchContainerRef}
-                  sx={{
-                    display: { xs: "none", sm: "block" },
-                    flex: 1,
-                    minWidth: 0,
-                    maxWidth: 580,
-                    overflow: "visible",
-                    position: "relative",
-                    zIndex: 50,
-                  }}
-                >
-                  <Box
-                    component="form"
-                    onSubmit={(e: React.FormEvent) => {
-                      e.preventDefault();
-                      handleSearchSubmit(searchQuery);
-                    }}
-                    sx={{
-                      position: "relative",
-                      width: "100%",
-                      display: "flex",
-                      alignItems: "center",
-                      backgroundColor: "#ea580c",
-                      border: `2px solid ${searchBorderColor}`,
-                      borderRadius: isPopoverOpen ? "8px 8px 0 0" : "8px",
-                      borderBottomColor: isPopoverOpen
-                        ? "transparent"
-                        : searchBorderColor,
-
-                      transition:
-                        "border-radius 0.15s ease, border-color 0.15s ease",
-                      height: 44,
-                      px: "14px",
-                    }}
-                  >
-                    <Box
-                      component="button"
-                      type="submit"
-                      aria-label="Search"
-                      sx={{
-                        p: "4px",
-                        ml: "-4px",
-                        mr: "8px",
-                        color: "rgba(255,255,255,0.8)",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        borderRadius: "50%",
-                        flexShrink: 0,
-                        background: "none",
-                        border: "none",
-                        transition: "all 0.15s ease",
-                        "&:hover": {
-                          color: "#fff",
-                          backgroundColor: "rgba(255,255,255,0.1)",
-                        },
-                      }}
-                    >
-                      <Search size={16} color="white" />
-                    </Box>
-
-                    <Box
-                      component="input"
-                      ref={searchInputRef}
-                      type="text"
-                      name="search"
-                      placeholder="Search products, laddus, pickles..."
-                      value={searchQuery}
-                      onChange={handleInputChange}
-                      onFocus={handleFocus}
-                      autoComplete="off"
-                      sx={{
-                        flex: 1,
-                        backgroundColor: "transparent",
-                        color: "#fff",
-                        fontSize: "0.875rem",
-                        fontWeight: 500,
-                        outline: "none",
-                        border: "none",
-                        height: "100%",
-                        minWidth: 0,
-                        "&::placeholder": {
-                          color: "rgba(255,255,255,0.75)",
-                        },
-                      }}
-                    />
-
-                    {searchQuery && (
-                      <Box
-                        component="button"
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery("");
-                          setSuggestions([]);
-                          searchInputRef.current?.focus();
-                        }}
-                        aria-label="Clear search"
-                        sx={{
-                          p: "4px",
-                          borderRadius: "50%",
-                          color: "rgba(255,255,255,0.7)",
-                          cursor: "pointer",
-                          flexShrink: 0,
-                          background: "none",
-                          border: "none",
-                          display: "flex",
-                          alignItems: "center",
-                          transition: "all 0.15s ease",
-                          "&:hover": {
-                            color: "#fff",
-                            backgroundColor: "rgba(255,255,255,0.15)",
-                          },
-                        }}
-                      >
-                        <X size={16} />
-                      </Box>
-                    )}
-                  </Box>
-
-                  {/* Dropdown for options connected with curve directly from the search bar */}
-                  {isPopoverOpen && searchQuery.trim() && (
-                    <Box
-                      sx={{
-                        position: "absolute",
-                        top: "100%",
-                        left: 0,
-                        right: 0,
-                        backgroundColor: "#ea580c",
-                        borderLeft: `2px solid ${searchBorderColor}`,
-                        borderRight: `2px solid ${searchBorderColor}`,
-                        borderBottom: `2px solid ${searchBorderColor}`,
-                        borderTop: `1px solid ${isDark ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.25)"}`,
-                        borderRadius: "0 0 8px 8px",
-                        boxShadow: "0 20px 35px -5px rgba(0,0,0,0.35)",
-                        overflow: "hidden",
-                        zIndex: 60,
-                      }}
-                    >
-                      {/* Loading state */}
-                      {isSearching ? (
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 1,
-                            py: 2.5,
-                          }}
-                        >
-                          <CircularProgress size={18} sx={{ color: "white" }} />
-                          <Typography
-                            sx={{
-                              fontSize: "0.875rem",
-                              fontWeight: 500,
-                              color: "#fff",
-                            }}
-                          >
-                            Searching delicacies...
-                          </Typography>
-                        </Box>
-                      ) : (
-                        /* Matched suggestions */
-                        suggestions.length > 0 ? (
-                          <Box
-                            sx={{
-                              maxHeight: 288,
-                              overflowY: "auto",
-                              py: 0.5,
-                              "&::-webkit-scrollbar": { display: "none" },
-                            }}
-                          >
-                            {suggestions.map((product) => (
-                              <Box
-                                component="button"
-                                key={product.id || product.key || product.id}
-                                type="button"
-                                onClick={() =>
-                                  handleSuggestionClick(product.name)
-                                }
-                                onMouseDown={(e: React.MouseEvent) =>
-                                  e.preventDefault()
-                                }
-                                sx={{
-                                  width: "100%",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 1.5,
-                                  px: 2,
-                                  py: 1.25,
-                                  fontSize: "0.875rem",
-                                  textAlign: "left",
-                                  color: "#fff",
-                                  cursor: "pointer",
-                                  background: "none",
-                                  border: "none",
-                                  borderBottom:
-                                    "1px solid rgba(255,255,255,0.15)",
-                                  transition: "background 0.15s ease",
-                                  "&:last-of-type": { borderBottom: "none" },
-                                  "&:hover": {
-                                    backgroundColor: "rgba(255,255,255,0.15)",
-                                  },
-                                  "&:active": {
-                                    backgroundColor: "rgba(255,255,255,0.2)",
-                                  },
-                                }}
-                              >
-                                <Box
-                                  sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 1,
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <Search
-                                    size={14}
-                                    style={{
-                                      color: "rgba(255,255,255,0.75)",
-                                      flexShrink: 0,
-                                    }}
-                                  />
-                                  <Typography
-                                    sx={{
-                                      fontWeight: 500,
-                                      color: "#fff",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                      whiteSpace: "nowrap",
-                                      fontSize: "0.875rem",
-                                    }}
-                                  >
-                                    {product.name}
-                                  </Typography>
-                                </Box>
-                                <Box
-                                  sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 1,
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  {product.price && (
-                                    <Typography
-                                      sx={{
-                                        fontSize: "0.75rem",
-                                        fontWeight: 700,
-                                        color: "rgba(255,255,255,0.9)",
-                                      }}
-                                    >
-                                      ₹{product.price}
-                                    </Typography>
-                                  )}
-                                  {product.category && (
-                                    <Box
-                                      component="span"
-                                      sx={{
-                                        fontSize: "0.6875rem",
-                                        fontWeight: 600,
-                                        px: 1,
-                                        py: 0.25,
-                                        borderRadius: "9999px",
-                                        backgroundColor:
-                                          "rgba(255,255,255,0.2)",
-                                        color: "#fff",
-                                        textTransform: "capitalize",
-                                      }}
-                                    >
-                                      {product.category}
-                                    </Box>
-                                  )}
-                                </Box>
-                              </Box>
-                            ))}
-                            <Box
-                              sx={{
-                                p: 1,
-                                borderTop: "1px solid rgba(255,255,255,0.15)",
-                                backgroundColor: "rgba(0,0,0,0.1)",
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                px: 2,
-                              }}
-                            >
-                              <Typography
-                                sx={{
-                                  fontSize: "0.75rem",
-                                  color: "rgba(255,255,255,0.8)",
-                                }}
-                              >
-                                Press Enter to view all results
-                              </Typography>
-                              <Box
-                                component="button"
-                                type="button"
-                                onClick={() => handleSearchSubmit(searchQuery)}
-                                sx={{
-                                  color: "#fff",
-                                  textDecoration: "underline",
-                                  fontSize: "0.75rem",
-                                  fontWeight: 500,
-                                  background: "none",
-                                  border: "none",
-                                  cursor: "pointer",
-                                  "&:hover": {
-                                    color: "rgba(255,255,255,0.9)",
-                                  },
-                                }}
-                              >
-                                View all &rarr;
-                              </Box>
-                            </Box>
-                          </Box>
-                        ) : (
-                          /* No products found */
-                          <Box sx={{ py: 2, px: 2, textAlign: "center" }}>
-                            <Typography
-                              sx={{
-                                fontSize: "0.875rem",
-                                color: "rgba(255,255,255,0.9)",
-                                fontWeight: 500,
-                              }}
-                            >
-                              No products found for &ldquo;{searchQuery}&rdquo;
-                            </Typography>
-                            <Box
-                              component="button"
-                              type="button"
-                              onClick={() => handleSearchSubmit(searchQuery)}
-                              sx={{
-                                mt: 1,
-                                fontSize: "0.75rem",
-                                fontWeight: 600,
-                                px: 1.5,
-                                py: 0.5,
-                                borderRadius: "9999px",
-                                backgroundColor: "rgba(255,255,255,0.2)",
-                                color: "#fff",
-                                border: "none",
-                                cursor: "pointer",
-                                transition: "background 0.15s ease",
-                                "&:hover": {
-                                  backgroundColor: "rgba(255,255,255,0.3)",
-                                },
-                              }}
-                            >
-                              Search for &ldquo;{searchQuery}&rdquo; anyway
-                              &rarr;
-                            </Box>
-                          </Box>
-                        )
-                      )}
-                    </Box>
-                  )}
-                </Box>
+                <NavbarSearch onSearch={navigateToSearch} />
               </>
             )}
 
-            <motion.div
+            <Box
               initial="hidden"
               animate="show"
               variants={{
@@ -654,7 +224,13 @@ export function Navbar() {
                   transition: { staggerChildren: 0.1, delayChildren: 0.3 },
                 },
               }}
-              className="flex items-center gap-1 sm:gap-2 flex-shrink-0"
+              component={motion.div} sx={{
+              display: "flex",
+              flexShrink: 0,
+              alignItems: "center",
+              gap: "0.25rem",
+              [layoutMedia.sm]: { gap: "0.5rem" },
+            }}
             >
               {user && (
                 <Button type="button" aria-label="Search products" onClick={() => setMobileSearchOpen(true)}
@@ -666,7 +242,7 @@ export function Navbar() {
               {Boolean(
                 !user || pathname === "/login" || pathname === "/signup",
               ) && (
-                <motion.div
+                <Box component={motion.div}
                   variants={interactiveVariants}
                   whileHover="hover"
                   whileTap="tap"
@@ -677,13 +253,13 @@ export function Navbar() {
                   >
                     {pathname === "/signup" ? "Log In" : "Sign Up"}
                   </Link>
-                </motion.div>
+                </Box>
               )}
 
               {Boolean(
                 user && pathname !== "/login" && pathname !== "/signup",
               ) && (
-                <motion.div
+                <Box component={motion.div}
                   variants={interactiveVariants}
                   whileHover="hover"
                   whileTap="tap"
@@ -695,11 +271,28 @@ export function Navbar() {
                     className="relative group text-white hover:bg-white/10 hover:text-white"
                     onClick={() => router.push("/cart")}
                   >
-                    <div className="absolute inset-0 rounded-full bg-white/5 scale-0 group-hover:scale-100 transition-transform duration-200" />
+                    <Box sx={{
+                      position: "absolute",
+                      inset: "0px",
+                      "--tw-scale-x": "0",
+                      "--tw-scale-y": "0",
+                      transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+                      borderRadius: "9999px",
+                      backgroundColor: "rgb(255 255 255 / 0.05)",
+                      transitionProperty: "transform",
+                      transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+                      transitionDuration: "200ms",
+                      animationDuration: "200ms",
+                      ".group:hover &": {
+                        "--tw-scale-x": "1",
+                        "--tw-scale-y": "1",
+                        transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+                      },
+                    }} />
                     <ShoppingCart className="h-5 w-5 transform group-hover:scale-110 transition-transform duration-200" />
 
-                    {isClient && itemCount > 0 && (
-                      <motion.div
+                    {itemCount > 0 && (
+                      <Box component={motion.div}
                         initial={{ scale: 0, y: 10 }}
                         animate={{ scale: 1, y: 0 }}
                         exit={{ scale: 0, y: 10 }}
@@ -719,19 +312,19 @@ export function Navbar() {
                         >
                           {itemCount > 99 ? "99+" : itemCount}
                         </Badge>
-                      </motion.div>
+                      </Box>
                     )}
 
                     <span className="absolute inset-0 rounded-full bg-white/20 opacity-0 group-hover:animate-ping" />
                     <span className="sr-only">View Cart</span>
                   </Button>
-                </motion.div>
+                </Box>
               )}
 
               {Boolean(
                 user && pathname !== "/login" && pathname !== "/signup",
               ) && (
-                <motion.div
+                <Box component={motion.div}
                   variants={interactiveVariants}
                   whileHover="hover"
                   whileTap="tap"
@@ -744,9 +337,41 @@ export function Navbar() {
                         sx={{ color: "white", minWidth: 44, width: 44, height: 44, borderRadius: 2 }}
                         className="relative group hover:bg-white/10 hover:text-white overflow-hidden"
                       >
-                        <div className="absolute inset-0 bg-gradient-to-r from-white/5 to-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-full" />
+                        <Box sx={{
+                          position: "absolute",
+                          inset: "0px",
+                          borderRadius: "9999px",
+                          backgroundImage: "linear-gradient(to right, var(--tw-gradient-stops))",
+                          "--tw-gradient-from": "rgb(255 255 255 / 0.05) var(--tw-gradient-from-position)",
+                          "--tw-gradient-stops": "var(--tw-gradient-from), var(--tw-gradient-to)",
+                          "--tw-gradient-to": "rgb(255 255 255 / 0.2) var(--tw-gradient-to-position)",
+                          opacity: 0,
+                          transitionProperty: "opacity",
+                          transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+                          transitionDuration: "300ms",
+                          animationDuration: "300ms",
+                          ".group:hover &": { opacity: 1 },
+                        }} />
                         <Menu className="h-5 w-5" />
-                        <div className="absolute inset-0 rounded-full border border-white/20 scale-0 group-hover:scale-100 transition-transform duration-200" />
+                        <Box sx={{
+                          position: "absolute",
+                          inset: "0px",
+                          "--tw-scale-x": "0",
+                          "--tw-scale-y": "0",
+                          transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+                          borderRadius: "9999px",
+                          borderWidth: "1px",
+                          borderColor: "rgb(255 255 255 / 0.2)",
+                          transitionProperty: "transform",
+                          transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+                          transitionDuration: "200ms",
+                          animationDuration: "200ms",
+                          ".group:hover &": {
+                            "--tw-scale-x": "1",
+                            "--tw-scale-y": "1",
+                            transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+                          },
+                        }} />
                         <span className="absolute inset-0 rounded-full bg-white/10 opacity-0 group-hover:animate-ping" />
                         <span className="sr-only">Open menu</span>
                       </Button>
@@ -861,17 +486,17 @@ export function Navbar() {
                           </>
                         )}
                       </nav>
-                      <div className="mt-6 border-t pt-4">
+                      <Box sx={{ marginTop: "1.5rem", borderTopWidth: "1px", paddingTop: "1rem" }}>
                         <p className="mb-3 text-sm font-semibold">Appearance</p>
                         <ThemeToggle />
-                      </div>
+                      </Box>
                     </SheetContent>
                   </Sheet>
-                </motion.div>
+                </Box>
               )}
-            </motion.div>
-          </div>
-        </div>
+            </Box>
+          </Box>
+        </Box>
       </motion.header>
       <Sheet open={mobileSearchOpen} onOpenChange={setMobileSearchOpen}>
         <SheetContent side="top" className="mx-auto max-w-xl rounded-b-2xl bg-background px-4 pb-6 pt-6">
@@ -884,7 +509,7 @@ export function Navbar() {
             const query = new FormData(event.currentTarget).get("query");
             if (typeof query !== "string" || !query.trim()) return;
             setMobileSearchOpen(false);
-            handleSearchSubmit(query);
+            navigateToSearch(query.trim());
           }} className="flex gap-2">
             <Input name="query" type="search" autoFocus required aria-label="Search products" placeholder="Search laddus, pickles..." className="h-11 min-w-0 flex-1 rounded-lg" />
             <Button type="submit" variant="contained" sx={{ borderRadius: 2, minHeight: 44, boxShadow: "none", textTransform: "none" }}>Search</Button>

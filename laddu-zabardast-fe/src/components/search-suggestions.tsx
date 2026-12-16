@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import Link from "next/link";
 import { useMemo, useState, useEffect } from "react";
 import type { Product } from "@/models";
@@ -119,14 +120,14 @@ export function SearchSuggestions({
               onClick={onSelect}
               onMouseEnter={() => setSelectedIndex(index)}
             >
-              <div className="flex-1 min-w-0">
+              <Box sx={{ minWidth: "0px", flex: "1 1 0%" }}>
                 <p className="text-base sm:text-sm font-medium truncate mb-1">
                   {product.name}
                 </p>
                 <p className="text-sm sm:text-xs text-muted-foreground">
                   {product.category}
                 </p>
-              </div>
+              </Box>
               <p className="text-base sm:text-sm font-medium text-primary ml-4 whitespace-nowrap">
                 ₹{Number(product.price).toFixed(2)}
               </p>

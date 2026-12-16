@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button-new";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,7 @@ function RulesPanel<T>({ section, title, description, newRule, keyOf, summary, f
   if (!saved) return error ? <ErrorState message={error} onRetry={load} /> : <LoadingState label="Loading settings…" />;
   return <section className="space-y-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-lg font-semibold">{title}</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">{description}</p></div>
+      <Box><h2 className="text-lg font-semibold">{title}</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">{description}</p></Box>
       <Button type="button" disabled={busy || !!draft} onClick={() => setDraft({ rule: newRule(), index: -1 })}>
         {section === "delivery" ? "Add delivery zone" : "Add offer"}
       </Button>
@@ -61,19 +62,19 @@ function RulesPanel<T>({ section, title, description, newRule, keyOf, summary, f
       void save(rules);
     }}>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">{fields(draft.rule, rule => setDraft({ ...draft, rule }))}</fieldset>
-      <div className="flex flex-wrap gap-2">
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
         <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(undefined)}>Cancel</Button>
-      </div>
+      </Box>
     </form>}
     {!saved.rules.length && <p className="text-sm text-muted-foreground">No rules configured.</p>}
     <ul className="divide-y">
       {saved.rules.map((rule, index) => <li key={keyOf(rule)} className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div>{summary(rule)}</div>
-        <div className="flex gap-2">
+        <Box>{summary(rule)}</Box>
+        <Box sx={{ display: "flex", gap: "0.5rem" }}>
           <Button type="button" variant="outline" disabled={busy || !!draft} onClick={() => setDraft({ rule, index })}>Edit</Button>
           <Button type="button" variant="ghost" disabled={busy || !!draft} onClick={() => void save(saved.rules.filter((_, i) => i !== index))}>Remove</Button>
-        </div>
+        </Box>
       </li>)}
     </ul>
   </section>;

@@ -46,8 +46,8 @@ export default function Home() {
       <HeroCarousel />
       {!loading && status !== "loading" && <CategoryStrip sectionIds={sections.map(section => section.id)} />}
       {loading || status === "loading" ? <LoadingState label="Loading products…" />
-        : error ? <div className="p-4"><ErrorState message="The collection could not be loaded." onRetry={() => setAttempt(value => value + 1)} /></div>
-        : products.length === 0 ? <div className="p-4"><EmptyState title="The collection is being prepared" description="Please check back shortly for your favourites." /></div>
+        : error ? <Box sx={{ padding: "1rem" }}><ErrorState message="The collection could not be loaded." onRetry={() => setAttempt(value => value + 1)} /></Box>
+        : products.length === 0 ? <Box sx={{ padding: "1rem" }}><EmptyState title="The collection is being prepared" description="Please check back shortly for your favourites." /></Box>
         : sections.map(section => (
           <Box key={section.id} id={section.id} sx={{ scrollMarginTop: { xs: "145px", md: "174px" } }}>
             <ProductStrip title={section.title} icon={section.icon} products={section.products} viewAllLink={HOME_SHORTCUTS.find(shortcut => shortcut.id === section.id)?.href ?? "/shop"} />

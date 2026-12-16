@@ -1,3 +1,4 @@
+import { LayoutSlot } from "@/components/ui/layout";
 import { cn } from "@/lib/utils"
 
 function Skeleton({
@@ -5,8 +6,8 @@ function Skeleton({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn("animate-pulse rounded-md bg-muted", className)}
+    <LayoutSlot
+      utilityClasses={cn("animate-pulse rounded-md bg-muted", className)}
       {...props}
     />
   )

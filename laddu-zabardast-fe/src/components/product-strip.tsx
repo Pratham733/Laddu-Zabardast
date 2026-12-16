@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { layoutMedia } from "@/constants/layout";
 import type { Product } from "@/models";
 import { ProductCard } from "@/components/product-card";
 import { ArrowLeft, ArrowRight, type LucideIcon } from "lucide-react";
@@ -19,12 +21,47 @@ export function ProductStrip({ id, title, products, viewAllLink = "/shop", icon:
   const scroll = (direction: -1 | 1) => row.current?.scrollBy({ left: row.current.clientWidth * 0.8 * direction, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   if (!products.length) return null;
   return <section id={id} aria-labelledby={heading} className="py-4 md:py-6">
-    <div className="mx-auto max-w-7xl px-4 md:px-6">
-      <div className="mb-3 flex items-center justify-between gap-3"><h2 id={heading} className="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight sm:text-xl">{Icon && <Icon className="h-5 w-5 shrink-0 text-orange-700 dark:text-orange-400" aria-hidden="true" />}{title}</h2><Button asChild variant="ghost" className="h-11 shrink-0 px-2 text-xs font-semibold text-orange-700 dark:text-orange-400 sm:text-sm"><Link to={viewAllLink}>View all<ArrowRight /></Link></Button></div>
-      <div ref={row} className="flex snap-x snap-proximity gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 md:gap-5" style={{ overscrollBehaviorX: "contain" }}>
-        {products.map((product, index) => <div key={product.id || product.key || index} className="w-[calc((100%_-_12px)/2)] min-w-0 shrink-0 snap-start sm:w-60 md:w-[260px]"><ProductCard product={product} /></div>)}
-      </div>
-      {(edges.left || edges.right) && <div className="mt-2 hidden justify-end gap-2 sm:flex"><Button variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label={`Scroll ${title} left`} disabled={!edges.left} onClick={() => scroll(-1)}><ArrowLeft /></Button><Button variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label={`Scroll ${title} right`} disabled={!edges.right} onClick={() => scroll(1)}><ArrowRight /></Button></div>}
-    </div>
+    <Box sx={{
+      mx: "auto",
+      maxWidth: "80rem",
+      px: "1rem",
+      [layoutMedia.md]: { paddingLeft: "1.5rem", paddingRight: "1.5rem" },
+    }}>
+      <Box sx={{
+        marginBottom: "0.75rem",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "0.75rem",
+      }}><h2 id={heading} className="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight sm:text-xl">{Icon && <Icon className="h-5 w-5 shrink-0 text-orange-700 dark:text-orange-400" aria-hidden="true" />}{title}</h2><Button asChild variant="ghost" className="h-11 shrink-0 px-2 text-xs font-semibold text-orange-700 dark:text-orange-400 sm:text-sm"><Link to={viewAllLink}>View all<ArrowRight /></Link></Button></Box>
+      <Box ref={row} sx={{
+        display: "flex",
+        scrollSnapType: "x var(--tw-scroll-snap-strictness)",
+        "--tw-scroll-snap-strictness": "proximity",
+        gap: "0.75rem",
+        overflowX: "auto",
+        paddingBottom: "0.5rem",
+        scrollbarWidth: "none",
+        [layoutMedia.sm]: { gap: "1rem" },
+        [layoutMedia.md]: { gap: "1.25rem" },
+        "&::-webkit-scrollbar": { display: "none" },
+      }} style={{ overscrollBehaviorX: "contain" }}>
+        {products.map((product, index) => <Box key={product.id || product.key || index} sx={{
+          width: "calc((100% - 12px) / 2)",
+          minWidth: "0px",
+          flexShrink: 0,
+          scrollSnapAlign: "start",
+          [layoutMedia.sm]: { width: "15rem" },
+          [layoutMedia.md]: { width: "260px" },
+        }}><ProductCard product={product} /></Box>)}
+      </Box>
+      {(edges.left || edges.right) && <Box sx={{
+        marginTop: "0.5rem",
+        display: "none",
+        justifyContent: "flex-end",
+        gap: "0.5rem",
+        [layoutMedia.sm]: { display: "flex" },
+      }}><Button variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label={`Scroll ${title} left`} disabled={!edges.left} onClick={() => scroll(-1)}><ArrowLeft /></Button><Button variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label={`Scroll ${title} right`} disabled={!edges.right} onClick={() => scroll(1)}><ArrowRight /></Button></Box>}
+    </Box>
   </section>;
 }

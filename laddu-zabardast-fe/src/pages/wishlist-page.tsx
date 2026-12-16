@@ -1,5 +1,7 @@
 // src/app/wishlist/page.tsx
 
+import Box from "@mui/material/Box";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import React from "react";
 import { useWishlist } from "@/hooks";
 import { ProductCard } from "@/components/product-card";
@@ -8,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@mui/material";
 import { Link } from "react-router-dom";
 import { HeartOff } from "lucide-react"; // icon for empty wishlist
-import { Container, Column, Row, Box } from "@/components/ui/layout";
+
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -35,16 +37,34 @@ const WishlistPage: React.FC = () => {
 
   if (!isInitialised) {
     return (
-      <Container className="px-4 py-8 md:px-6 md:py-12 flex items-center justify-center min-h-[40vh]">
+      <Box sx={[storefrontContainer, {
+        [layoutMedia.md]: {
+          px: "1.5rem",
+          py: "3rem",
+        },
+        display: "flex",
+        minHeight: "40vh",
+        alignItems: "center",
+        justifyContent: "center",
+        px: "1rem",
+        py: "2rem",
+      }]}>
         <span className="text-lg text-muted-foreground animate-pulse">
           Loading your wishlist...
         </span>
-      </Container>
+      </Box>
     );
   }
 
   return (
-    <Container className="px-4 py-8 md:px-6 md:py-12">
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "3rem",
+      },
+      px: "1rem",
+      py: "2rem",
+    }]}>
       <motion.h1
         className="text-3xl md:text-4xl font-bold text-center mb-8 md:mb-12 text-gradient"
         initial={{ opacity: 0, y: -20 }}
@@ -55,7 +75,7 @@ const WishlistPage: React.FC = () => {
       </motion.h1>
 
       {validWishlist.length === 0 ? (
-        <motion.div
+        <Box component={motion.div}
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5 }}
@@ -77,10 +97,16 @@ const WishlistPage: React.FC = () => {
               </Link>
             </CardContent>
           </Card>
-        </motion.div>
+        </Box>
       ) : (
-        <Column className="w-full">
-          <Row className="flex-col md:flex-row md:items-center md:justify-between mb-4 gap-2">
+        <Box sx={{ display: "flex", width: "100%", flexDirection: "column" }}>
+          <Box sx={{
+            marginBottom: "1rem",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.5rem",
+            [layoutMedia.md]: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+          }}>
             <span className="font-semibold text-lg">
               {validWishlist.length} Saved Product
               {validWishlist.length > 1 ? "s" : ""}
@@ -88,10 +114,16 @@ const WishlistPage: React.FC = () => {
             <Link to="/shop">
               <Button variant="outlined">Continue Shopping</Button>
             </Link>
-          </Row>
-          <Box className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6">
+          </Box>
+          <Box sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gap: "0.75rem",
+            [layoutMedia.md]: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "1.5rem" },
+            [layoutMedia.xl]: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+          }}>
             {validWishlist.map((product) => (
-              <motion.div
+              <Box
                 key={product.id}
                 variants={itemVariants}
                 initial="hidden"
@@ -101,15 +133,19 @@ const WishlistPage: React.FC = () => {
                   scale: 1.03,
                   boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
                 }}
-                className="transition-all"
+                component={motion.div} sx={{
+                transitionProperty: "all",
+                transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+                transitionDuration: "150ms",
+              }}
               >
                 <ProductCard product={product} />
-              </motion.div>
+              </Box>
             ))}
           </Box>
-        </Column>
+        </Box>
       )}
-    </Container>
+    </Box>
   );
 };
 

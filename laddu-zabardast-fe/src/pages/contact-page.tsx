@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { layoutMedia } from "@/constants/layout";
 import { useRef, useState, type FormEvent } from "react";
 import { Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button-new";
@@ -34,7 +36,7 @@ export default function ContactPage() {
   }
 
   return <section className="mx-auto grid max-w-5xl gap-6 px-4 py-4 text-foreground sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] md:gap-10" aria-label="Store contact and enquiries">
-    <div className="min-w-0">
+    <Box sx={{ minWidth: "0px" }}>
       <h1 className="text-2xl font-semibold">Contact Laddu Zabardast</h1>
       <ul className="mt-3 space-y-1 text-sm">
         <li><a className="inline-flex min-h-10 items-center gap-2 underline underline-offset-4" href={`tel:+91${enquiryPhone}`}>
@@ -44,26 +46,26 @@ export default function ContactPage() {
           <Mail className="size-4 shrink-0 text-primary" aria-hidden="true" /><span className="break-all">{enquiryEmail}</span>
         </a></li>
       </ul>
-    </div>
+    </Box>
     <form onSubmit={submit} aria-busy={status === "sending"} className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <h2 className="text-xl font-semibold">Get in Touch</h2>
       <fieldset disabled={status === "sending"} className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <div>
+        <Box>
           <Label htmlFor="enquiry-name">Name</Label>
           <Input id="enquiry-name" name="name" className="mt-1 min-h-11" autoComplete="name" required maxLength={100} />
-        </div>
-        <div>
+        </Box>
+        <Box>
           <Label htmlFor="enquiry-email">Email address</Label>
           <Input id="enquiry-email" name="email" type="email" className="mt-1 min-h-11" autoComplete="email" required maxLength={254} />
-        </div>
-        <div className="sm:col-span-2">
+        </Box>
+        <Box sx={{ [layoutMedia.sm]: { gridColumn: "span 2 / span 2" } }}>
           <Label htmlFor="enquiry-phone">Phone number</Label>
           <Input id="enquiry-phone" name="phone" type="tel" className="mt-1 min-h-11" autoComplete="tel" required maxLength={24} />
-        </div>
-        <div className="sm:col-span-2">
+        </Box>
+        <Box sx={{ [layoutMedia.sm]: { gridColumn: "span 2 / span 2" } }}>
           <Label htmlFor="enquiry-message">Your message</Label>
           <Textarea id="enquiry-message" name="message" className="mt-1" rows={4} required maxLength={3000} />
-        </div>
+        </Box>
       </fieldset>
       <Button type="submit" className="min-h-11" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Send message"}</Button>
       {status === "sent" && <p role="status" className="text-sm">Your message was sent.</p>}

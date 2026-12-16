@@ -1,16 +1,19 @@
+import { ORDER_INSTRUCTIONS_LIMIT, pinPattern } from "@/constants/delivery";
+import Box from "@mui/material/Box";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { v4 as uuid } from "uuid";
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CheckoutSummary } from "@/components/checkout/checkout-summary";
+import { CheckoutPayment, type PaymentMethod } from "@/components/checkout/checkout-payment";
+import { CheckoutAddressFields, CheckoutContactFields, SavedAddressSelect } from "@/components/checkout/shipping-fields";
 import { CheckoutJourney } from "@/components/checkout-journey";
 import { ErrorState } from "@/components/store-feedback";
-import { Container, Column, Row, Box } from "@/components/ui/layout";
+
 import { Button } from "@mui/material";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -18,11 +21,9 @@ import { Separator } from "@/components/ui/separator";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cartLineInput } from "@/packets/cart";
-import { SweetenerSelect } from "@/components/sweetener-select";
 import { priceProductLine, sweetenerOptions } from "@/lib/sweeteners";
-import { formatMoney } from "@/lib/store-display";
+import { pinStateOptions, stateForAddress } from "@/lib/pin-state";
 import { gstStateCode } from "@/lib/invoice-gst";
-import { BoxContents } from "@/components/box-contents";
 import { createOrder } from "@/routes/orders";
 import { getAddresses, saveAddress } from "@/routes/address";
 import { getProductById } from "@/routes/products";
@@ -38,54 +39,15 @@ import {
 } from "@/components/ui/form";
 import { useCart, useAuth, toast } from "@/hooks";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LoaderCircle, CreditCard, Landmark } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { DeliveryEstimate, useCheckoutQuote } from "@/components/delivery-estimate";
-import { getCheckoutQuote, pinPattern } from "@/routes/delivery";
+import { getCheckoutQuote } from "@/routes/delivery";
 import { ApiError } from "@/routes/apiClient";
-import Image from "next/image";
 
 import type { Address, CartItem } from "@/models";
-import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Button as SubmitButton } from "@/components/ui/button-new";
-import { checkoutAddressSchema, formSchema, ORDER_INSTRUCTIONS_LIMIT, type FormSchema } from "@/schema";
+import { checkoutAddressSchema, formSchema, type FormSchema } from "@/schema";
 
-// Extend JSX.IntrinsicElements
-declare global {
-  namespace JSX {
-    interface IntrinsicElements {
-      form: React.DetailedHTMLProps<
-        React.FormHTMLAttributes<HTMLFormElement>,
-        HTMLFormElement
-      >;
-      div: React.DetailedHTMLProps<
-        React.HTMLAttributes<HTMLDivElement>,
-        HTMLDivElement
-      >;
-      span: React.DetailedHTMLProps<
-        React.HTMLAttributes<HTMLSpanElement>,
-        HTMLSpanElement
-      >;
-      img: React.DetailedHTMLProps<
-        React.ImgHTMLAttributes<HTMLImageElement>,
-        HTMLImageElement
-      >;
-    }
-  }
-}
-
-const addressLabel = (address: Address) =>
-  [address.label, address.street, address.city, address.postalCode].filter(Boolean).join(", ") +
-  (address.isDefault ? " (Default)" : "");
-
-const upiQrUrl = import.meta.env.VITE_UPI_QR_URL?.trim();
 const addressFields = checkoutAddressSchema.keyof().options;
 const savedAddressFields = checkoutAddressSchema.omit({ phone: true });
 
@@ -107,7 +69,6 @@ export default function CheckoutPage() {
   const checkoutReady = buyNow ? directReady : isInitialised;
   const { user } = useAuth();
   const router = useRouter();
-  const [isClient, setIsClient] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
@@ -116,14 +77,14 @@ export default function CheckoutPage() {
   const [addressError, setAddressError] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
   const chosenAddress = savedAddresses.find((address) => address.id === selectedAddress);
-  const addressEditable = selectedAddress === "new" || Boolean(chosenAddress && !savedAddressFields.safeParse({
+  const savedAddressComplete = chosenAddress && savedAddressFields.safeParse({
     ...chosenAddress, address: chosenAddress.street, country: chosenAddress.country || "India",
-  }).success);
-  const [paymentMethod, setPaymentMethod] = useState<"upi" | "cod">("cod");
+  }).success && stateForAddress(chosenAddress.postalCode, chosenAddress.state);
+  const addressEditable = selectedAddress === "new" || Boolean(chosenAddress && !savedAddressComplete);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    setIsClient(true);
   }, []);
 
   useEffect(() => {
@@ -144,10 +105,10 @@ export default function CheckoutPage() {
   }, [buyNow, initialSweetener, initialPack]);
 
   useEffect(() => {
-    if (!buyNow && isClient && isInitialised && cart.length === 0 && !isProcessing) {
+    if (!buyNow && isInitialised && cart.length === 0 && !isProcessing) {
       router.push("/");
     }
-  }, [buyNow, cart.length, router, isClient, isProcessing, isInitialised]);
+  }, [buyNow, cart.length, router, isProcessing, isInitialised]);
 
   const userId = user?.userId;
   useEffect(() => {
@@ -196,39 +157,18 @@ export default function CheckoutPage() {
   const deliveryStatus = estimate.loading ? "Checking delivery…"
     : quote && !quote.serviceable ? "Delivery is unavailable for this PIN code."
     : !pinPattern.test(pin) ? "Enter a six-digit PIN code to check delivery."
-    : !stateCode ? "Enter your delivery state to calculate GST."
+    : !pinStateOptions(pin).length ? "PIN code not found."
+    : !stateCode ? "Select the state for this PIN code."
     : estimate.failed ? "Could not load your checkout total." : "";
-  const gstRows = quote?.serviceable ? [
-    { label: "Integrated GST (IGST)", paise: quote.igstPaise },
-    { label: "Central GST (CGST)", paise: quote.cgstPaise },
-    { label: "State GST (SGST)", paise: quote.sgstPaise },
-  ].filter(row => row.paise > 0) : [];
-  const orderDisabled = isProcessing || savingAddress || addressLoading || orderItems.length === 0 || unavailable;
-
-  // Update default values if user loads after form init
-  useEffect(() => {
-    if (user) {
-      form.reset({
-        ...form.getValues(),
-        name:
-          form.getValues("name") ||
-          (user ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() : ""),
-        email: form.getValues("email") || (user.email ?? ""),
-        phone: form.getValues("phone") || (user.phone ?? ""),
-        address: form.getValues("address") || "",
-        city: form.getValues("city") || "",
-        postalCode: form.getValues("postalCode") || "",
-        country: form.getValues("country") || "India",
-      });
-    }
-  }, [user, form]);
+  const addressBusy = isProcessing || savingAddress || addressLoading;
+  const orderDisabled = addressBusy || orderItems.length === 0 || unavailable;
 
   useEffect(() => {
     if (!selectedAddress) return;
     const address = chosenAddress;
     form.setValue("address", address?.street ?? "");
     form.setValue("city", address?.city ?? "");
-    form.setValue("state", address?.state ?? "");
+    form.setValue("state", stateForAddress(address?.postalCode ?? "", address?.state));
     form.setValue("phone", address?.phone || user?.phone || "");
     form.setValue("postalCode", address?.postalCode ?? "");
     form.setValue("country", address?.country || "India");
@@ -238,7 +178,7 @@ export default function CheckoutPage() {
   const focusInvalidField = (fields?: readonly string[]) => {
     requestAnimationFrame(() => {
       const invalid = shippingForm.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-        'input[aria-invalid="true"]:not(:disabled), textarea[aria-invalid="true"]:not(:disabled)',
+        'select[aria-invalid="true"]:not(:disabled), input[aria-invalid="true"]:not(:disabled), textarea[aria-invalid="true"]:not(:disabled)',
       );
       const first = Array.from(invalid ?? []).find(field => !fields || fields.includes(field.name));
       if (!first) return;
@@ -309,7 +249,7 @@ export default function CheckoutPage() {
         estimate.retry();
         throw new Error("Checkout details changed. Review the updated total and place your order again.");
       }
-      if (chosenAddress && (addressEditable || chosenAddress.phone !== shippingDetails.phone)) {
+      if (chosenAddress && (addressEditable || chosenAddress.phone !== shippingDetails.phone || chosenAddress.state !== shippingDetails.state)) {
         const { address, city, state, postalCode, country, phone } = shippingDetails;
         await persistAddress({ ...chosenAddress, street: address, city, state, postalCode, country, phone });
       }
@@ -338,86 +278,84 @@ export default function CheckoutPage() {
     }
   };
 
-  if (!buyNow && loadError) return <div className="px-4 py-6"><ErrorState message={loadError} onRetry={retryLoad} /></div>;
+  if (!buyNow && loadError) return <Box sx={{ paddingLeft: "1rem", paddingRight: "1rem", paddingTop: "1.5rem", paddingBottom: "1.5rem" }}><ErrorState message={loadError} onRetry={retryLoad} /></Box>;
   if (buyNow && directReady && !directOrder.item) {
-    return <Container className="px-4 py-8 md:px-6 md:py-12">
+    return <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "3rem",
+      },
+      px: "1rem",
+      py: "2rem",
+    }]}>
       <p>This product is unavailable for checkout.</p>
       <Button onClick={() => router.push("/shop")}>Back to shop</Button>
-    </Container>;
+    </Box>;
   }
 
-  if (!isClient || !checkoutReady || (subtotal === 0 && !isProcessing)) {
+  if (!checkoutReady || (subtotal === 0 && !isProcessing)) {
     return (
-      <Container className="px-4 py-8 md:px-6 md:py-12">
+      <Box sx={[storefrontContainer, {
+        [layoutMedia.md]: {
+          px: "1.5rem",
+          py: "3rem",
+        },
+        px: "1rem",
+        py: "2rem",
+      }]}>
         <h1 className="text-3xl font-bold mb-6 text-gradient">
           Loading Checkout...
         </h1>
-        <Row className="justify-center items-center py-16">
+        <Box sx={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          py: "4rem",
+        }}>
           <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
-        </Row>
-      </Container>
+        </Box>
+      </Box>
     );
   }
 
   return (
-    <Container className="px-4 py-6 md:px-6 md:py-12">
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "3rem",
+      },
+      px: "1rem",
+      py: "1.5rem",
+    }]}>
       <CheckoutJourney step={2} />
       <h1 className="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8 text-foreground">
         Delivery &amp; payment
       </h1>
-      <Box className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-8">
-        <Box className="min-w-0 lg:col-start-3 lg:row-start-1">
-          <Card className="lg:sticky lg:top-20">
-            <CardHeader>
-              <CardTitle className="text-lg sm:text-xl">Your Order</CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y lg:max-h-[45vh] lg:overflow-y-auto">
-              {orderItems.map((item, index) => (
-                <div key={item.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-                  <Row className="items-start justify-between gap-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="break-words font-medium">{item.quantity} × {item.name}</p>
-                      <BoxContents box={item.box} />
-                    </div>
-                    <span className="shrink-0 tabular-nums">{formatMoney(quote ? quote.lineTotalsPaise[index] / 100 : item.price * item.quantity)}</span>
-                  </Row>
-                  {!item.box && <SweetenerSelect product={item} value={item.sweetener} unavailable={item.sweetenerUnavailable}
-                    disabled={isProcessing || item.packUnavailable} onChange={choice => {
-                      setSubmitError("");
-                      if (buyNow) setDirectOrder({ id: buyNow, item: priceProductLine(item, item.quantity, choice) });
-                      else updateSweetener(item.id, choice);
-                    }} />}
-                </div>
-              ))}
-              {unavailable && <p role="alert" className="pt-3 text-sm text-destructive">Choose an available sweetener or remove the unavailable item from your cart.</p>}
-              {orderItems.length === 0 && (
-                <p className="text-muted-foreground text-center py-4">
-                  Your cart is empty.
-                </p>
-              )}
-            </CardContent>
-            <CardFooter className="flex-col items-start space-y-2 pt-4 border-t">
-              <Row className="justify-between w-full">
-                <span>Subtotal</span>
-                <span>₹{(quote?.subtotal ?? subtotal).toFixed(2)}</span>
-              </Row>
-              <Row className="justify-between w-full">
-                <span>Delivery</span>
-                <span>{deliveryAmount}</span>
-              </Row>
-              {!!quote?.orderDiscount && <Row className="justify-between w-full">
-                <span>{quote.offerTitle || "Discount"}</span><span>−₹{quote.orderDiscount.toFixed(2)}</span>
-              </Row>}
-              {gstRows.map(({ label, paise }) => <Row key={label} className="justify-between w-full gap-2"><span>{label}</span><span>{formatMoney(paise / 100)}</span></Row>)}
-              <Separator />
-              <Row className="justify-between w-full font-bold text-lg">
-                <span>Total</span>
-                <span>{displayedTotal}</span>
-              </Row>
-            </CardFooter>
-          </Card>
-        </Box>
-        <Box className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+      <Box sx={{
+        display: "grid",
+        gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+        gap: "1rem",
+        [layoutMedia.lg]: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "2rem" },
+      }}>
+        <CheckoutSummary
+          orderItems={orderItems}
+          quote={quote}
+          subtotal={subtotal}
+          unavailable={unavailable}
+          isProcessing={isProcessing}
+          deliveryAmount={deliveryAmount}
+          displayedTotal={displayedTotal}
+          onSweetenerChange={(item, choice) => {
+            setSubmitError("");
+            if (buyNow) setDirectOrder({ id: buyNow, item: priceProductLine(item, item.quantity, choice) });
+            else updateSweetener(item.id, choice);
+          }}
+        />
+        <Box sx={{
+          minWidth: "0px",
+          [layoutMedia.lg]: { gridColumn: "span 2 / span 2", gridColumnStart: "1", gridRowStart: "1" },
+        }}>
           <Card>
             <CardHeader>
               <CardTitle className="text-lg sm:text-xl">
@@ -432,171 +370,11 @@ export default function CheckoutPage() {
                   onSubmit={form.handleSubmit(onSubmit, () => { setSubmitError(""); focusInvalidField(); })}
                   className="space-y-4 pb-28 sm:space-y-6 lg:pb-0"
                 >
-                  <Box className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                    <FormField
-                      control={form.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Full Name</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder="Your Name"
-                              autoComplete="name"
-                              {...field}
-                              disabled={isProcessing}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Email Address</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="email"
-                              autoComplete="email"
-                              placeholder="your.email@example.com"
-                              {...field}
-                              disabled={isProcessing}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField control={form.control} name="phone" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Mobile number</FormLabel>
-                        <FormControl><Input type="tel" autoComplete="tel" placeholder="+919999999999"
-                          {...field} disabled={isProcessing || savingAddress || addressLoading} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </Box>
-
-                  {/* Address Selection Dropdown */}
-                  <div className="mb-3 space-y-2 sm:mb-4">
-                    <Label htmlFor="checkout-address" className="text-sm sm:text-base">
-                      Select Address
-                    </Label>
-                    <Select
-                      onValueChange={(value) => { if (value) { setSelectedAddress(value); setAddressError(""); } }}
-                      value={selectedAddress}
-                      disabled={isProcessing || addressLoading || savingAddress}
-                    >
-                        <SelectTrigger id="checkout-address" className="select-trigger w-full">
-                          <SelectValue
-                            placeholder={addressLoading ? "Loading addresses…" : "Choose a saved address or add new"}
-                            className="select-value w-full"
-                          >
-                            {chosenAddress ? addressLabel(chosenAddress) : selectedAddress === "new" ? "Add Address" : undefined}
-                          </SelectValue>
-                        </SelectTrigger>
-                      <SelectContent>
-                        {savedAddresses.map((addr) => addr.id && (
-                          <SelectItem key={addr.id} value={addr.id} className="flex items-center h-12 px-4 text-base">
-                            {addressLabel(addr)}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="new" className="h-12 pl-8 pr-4 text-base">Add address</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <FormField
-                    control={form.control}
-                    name="address"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Street Address</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="123 Sweet Lane"
-                            autoComplete="street-address"
-                            {...field}
-                            readOnly={!addressEditable}
-                            disabled={isProcessing || savingAddress || addressLoading}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Box className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                    <FormField
-                      control={form.control}
-                      name="city"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>City</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder="Foodville"
-                              autoComplete="address-level2"
-                              {...field}
-                              readOnly={!addressEditable}
-                              disabled={isProcessing || savingAddress || addressLoading}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField control={form.control} name="state" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>State</FormLabel>
-                        <FormControl><Input {...field} autoComplete="address-level1" placeholder="e.g. Uttar Pradesh"
-                          readOnly={!addressEditable} disabled={isProcessing || savingAddress || addressLoading} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField
-                      control={form.control}
-                      name="postalCode"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>PIN code</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder="110001"
-                              inputMode="numeric"
-                              autoComplete="postal-code"
-                              maxLength={6}
-                              {...field}
-                              readOnly={!addressEditable}
-                              disabled={isProcessing || savingAddress || addressLoading}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="country"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Country</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder="India"
-                              autoComplete="country-name"
-                              {...field}
-                              readOnly={!addressEditable}
-                              disabled={isProcessing || savingAddress || addressLoading}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </Box>
+                  <CheckoutContactFields processing={isProcessing} addressBusy={addressBusy} />
+                  <SavedAddressSelect addresses={savedAddresses} chosenAddress={chosenAddress}
+                    selectedAddress={selectedAddress} loading={addressLoading} disabled={addressBusy}
+                    onSelect={value => { if (value) { setSelectedAddress(value); setAddressError(""); } }} />
+                  <CheckoutAddressFields disabled={addressBusy} readOnly={!addressEditable} />
 
                   <DeliveryEstimate pin={pin} subtotal={subtotal} {...estimate} />
                   {addressEditable ? (
@@ -635,68 +413,27 @@ export default function CheckoutPage() {
 
                   <Separator className="my-4 sm:my-6" />
 
-                  {/* Payment Method Selection */}
-                  <FormItem className="space-y-2 sm:space-y-3">
-                    <FormLabel className="text-base">Payment Method</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={(value: "upi" | "cod") =>
-                          setPaymentMethod(value)
-                        }
-                        defaultValue={paymentMethod}
-                        className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-4"
-                      >
-                        {upiQrUrl && (
-                          <FormItem className="flex items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <RadioGroupItem value="upi" id="upi" />
-                            </FormControl>
-                            <FormLabel htmlFor="upi" className="font-normal flex items-center">
-                              <CreditCard className="mr-2 h-5 w-5 text-primary" />
-                              UPI / QR Code
-                            </FormLabel>
-                          </FormItem>
-                        )}
-                        <FormItem className="flex items-center space-x-3 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem value="cod" id="cod" />
-                          </FormControl>
-                          <FormLabel
-                            htmlFor="cod"
-                            className="font-normal flex items-center"
-                          >
-                            <Landmark className="mr-2 h-5 w-5 text-green-600" />{" "}
-                            Cash on Delivery
-                          </FormLabel>
-                        </FormItem>
-                      </RadioGroup>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <CheckoutPayment paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
+                    canPay={quote?.serviceable === true} displayedTotal={displayedTotal} />
 
-                  {/* QR Code Payment Section - Conditional */}
-                  {paymentMethod === "upi" && upiQrUrl && quote?.serviceable && (
-                    <Column className="my-6 p-6 border rounded-md bg-card items-center shadow-sm transition-all duration-300 ease-in-out">
-                      <CardTitle className="text-xl mb-4 text-center">
-                        Pay {displayedTotal} with UPI
-                      </CardTitle>
-                      <Box className="mb-4 p-2 border rounded-md inline-block bg-background">
-                        <Image
-                          src={upiQrUrl}
-                          alt="QR Code for Payment"
-                          width={250}
-                          height={250}
-                          className="rounded-md"
-                          data-ai-hint="qr code payment"
-                        />
-                      </Box>
-                      <p className="text-sm text-muted-foreground mt-2 text-center">
-                        Scan the QR code with your payment app. After paying, submit the order for payment verification.
-                      </p>
-                    </Column>
-                  )}
-
-                  <div className="fixed inset-x-0 bottom-[var(--mobile-nav-height,0px)] z-30 mx-auto space-y-2 border-t bg-background px-4 pb-3 pt-2 lg:static lg:border-0 lg:px-0 lg:pb-0">
+                  <Box sx={{
+                    position: "fixed",
+                    left: "0px",
+                    right: "0px",
+                    bottom: "var(--mobile-nav-height,0px)",
+                    zIndex: 30,
+                    mx: "auto",
+                    "& > :not([hidden]) ~ :not([hidden])": {
+                      marginTop: "0.5rem",
+                      marginBottom: "0px",
+                    },
+                    borderTopWidth: "1px",
+                    backgroundColor: "hsl(var(--background))",
+                    px: "1rem",
+                    paddingBottom: "0.75rem",
+                    paddingTop: "0.5rem",
+                    [layoutMedia.lg]: { position: "static", borderWidth: "0px", paddingLeft: "0px", paddingRight: "0px", paddingBottom: "0px" },
+                  }}>
                     {submitError && <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 p-2 text-sm text-destructive">{submitError}</p>}
                     {estimate.failed ? <p role="status" className="text-center text-sm text-muted-foreground">
                       Couldn’t check delivery. <button type="button" className="underline" onClick={estimate.retry}>Retry delivery check</button>
@@ -706,7 +443,7 @@ export default function CheckoutPage() {
                         : paymentMethod === "upi" && quote?.serviceable ? `Confirm UPI payment · ${displayedTotal}`
                         : quote?.serviceable ? `Place order · ${displayedTotal}` : "Review delivery details"}
                     </SubmitButton>
-                  </div>
+                  </Box>
                 </form>
               </Form>
             </CardContent>
@@ -715,6 +452,6 @@ export default function CheckoutPage() {
 
 
       </Box>
-    </Container>
+    </Box>
   );
 }

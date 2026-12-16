@@ -1,5 +1,6 @@
 // --- PRODUCT DETAILS FUNCTIONALITY TEMPORARILY DISABLED ---
 // The following code is commented out to disable product details and review functionality for now.
+import Box from "@mui/material/Box";
 import React from "react";
 export const ProductDetails = ({
   productId,
@@ -8,7 +9,13 @@ export const ProductDetails = ({
   productId: string;
   onBack?: () => void;
 }) => (
-  <div className="p-8 text-center text-lg text-muted-foreground">
+  <Box sx={{
+    padding: "2rem",
+    textAlign: "center",
+    fontSize: "1.125rem",
+    lineHeight: "1.75rem",
+    color: "hsl(var(--muted-foreground))",
+  }}>
     Product details and reviews are temporarily disabled.
     <br />
     Product ID: <span className="font-mono text-primary">{productId}</span>
@@ -19,5 +26,5 @@ export const ProductDetails = ({
     >
       &larr; Back
     </button>
-  </div>
+  </Box>
 );

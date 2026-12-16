@@ -1,3 +1,4 @@
+import { LayoutSlot } from "@/components/ui/layout";
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 
@@ -29,7 +30,7 @@ export interface BadgeProps
 
 function Badge({ className, variant, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <LayoutSlot utilityClasses={cn(badgeVariants({ variant }), className)} {...props} />
   )
 }
 

@@ -1,5 +1,6 @@
 "use client"
 
+import Box from "@mui/material/Box";
 import { useToast } from "@/hooks"
 import {
   Toast,
@@ -18,12 +19,12 @@ export function Toaster() {
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
-            <div className="grid gap-1">
+            <Box sx={{ display: "grid", gap: "0.25rem" }}>
               {title && <ToastTitle>{title}</ToastTitle>}
               {description && (
                 <ToastDescription>{description}</ToastDescription>
               )}
-            </div>
+            </Box>
             {action}
             <ToastClose />
           </Toast>

@@ -1,5 +1,6 @@
 //src/components/animations/BackgroundLaddu.tsx
 
+import Box from "@mui/material/Box";
 import Image from "next/image";
 import {
   motion,
@@ -208,9 +209,9 @@ function AnimatedLaddu({ config, scrollYProgress }: AnimatedLadduProps) {
   const objectFitClass = "object-cover";
 
   return (
-    <motion.div
+    <Box
       // Adjusted z-index to be above lines and auras but below content
-      className="fixed top-0 left-0 -z-10 pointer-events-none"
+      component={motion.div} sx={{ pointerEvents: "none", position: "fixed", top: "0px", left: "0px", zIndex: -10 }}
       style={{
         y,
         x,
@@ -241,7 +242,7 @@ function AnimatedLaddu({ config, scrollYProgress }: AnimatedLadduProps) {
         data-ai-hint={config.aiHint}
         unoptimized // Essential for external URLs not in next.config.js images domains
       />
-    </motion.div>
+    </Box>
   );
 }
 
@@ -257,9 +258,9 @@ function AuraLight({ config, scrollYProgress }: AuraLightProps) {
   const x = useTransform(scrollYProgress, [0, 1], config.xRange);
 
   return (
-    <motion.div
+    <Box
       // Adjusted z-index to be above lines but below laddus
-      className="fixed top-0 left-0 -z-20 pointer-events-none rounded-full"
+      component={motion.div} sx={{ pointerEvents: "none", position: "fixed", top: "0px", left: "0px", zIndex: -20, borderRadius: "9999px" }}
       style={{
         width: config.size,
         height: config.size,
@@ -295,14 +296,26 @@ export function BackgroundLaddu() {
   });
 
   return (
-    <div
+    <Box
       ref={targetRef}
-      className="absolute inset-0 w-full h-full overflow-hidden -z-50"
+      sx={{ position: "absolute", inset: "0px", zIndex: -50, height: "100%", width: "100%", overflow: "hidden" }}
     >
       {" "}
       {/* Ensure it's behind content, potentially increase negative z-index */}
       {/* Subtle Background Gradient Layer */}
-      <div className="absolute inset-0 -z-40 bg-gradient-to-br from-background via-secondary/20 to-background dark:via-secondary/10" />
+      <Box sx={{
+        position: "absolute",
+        inset: "0px",
+        zIndex: -40,
+        backgroundImage: "linear-gradient(to bottom right, var(--tw-gradient-stops))",
+        "--tw-gradient-from": "hsl(var(--background)) var(--tw-gradient-from-position)",
+        "--tw-gradient-stops": "var(--tw-gradient-from), hsl(var(--secondary) / 0.2) var(--tw-gradient-via-position), var(--tw-gradient-to)",
+        "--tw-gradient-to": "hsl(var(--background)) var(--tw-gradient-to-position)",
+        "&:is(.dark *)": {
+          "--tw-gradient-to": "hsl(var(--secondary) / 0)  var(--tw-gradient-to-position)",
+          "--tw-gradient-stops": "var(--tw-gradient-from), hsl(var(--secondary) / 0.1) var(--tw-gradient-via-position), var(--tw-gradient-to)",
+        },
+      }} />
       {/* Render Aura Lights */}
       {auraConfigs.map((config) => (
         <AuraLight
@@ -315,6 +328,6 @@ export function BackgroundLaddu() {
             {ladduConfigs.map((config) => ( //Rolling Laddus
                 <AnimatedLaddu key={config.id} config={config} scrollYProgress={scrollYProgress} />
             ))} */}
-    </div>
+    </Box>
   );
 }

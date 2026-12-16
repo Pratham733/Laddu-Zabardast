@@ -1,15 +1,14 @@
+import { ORDER_INSTRUCTIONS_LIMIT, pinPattern } from "@/constants/delivery";
 import * as z from "zod";
 import { mobileNumber } from "./address";
-import { gstStateCode } from "@/lib/invoice-gst";
-
-export const ORDER_INSTRUCTIONS_LIMIT = 500;
+import { pinStateOptions, stateMatchesPin } from "@/lib/pin-state";
 
 export const checkoutAddressSchema = z.object({
   phone: mobileNumber,
   address: z.string().trim().min(1, "Enter your street address."),
   city: z.string().trim().min(1, "Enter your city."),
-  postalCode: z.string().trim().regex(/^[1-9][0-9]{5}$/, "Enter a six-digit Indian PIN code"),
-  state: z.string().trim().refine(state => !!gstStateCode(state), "Enter a valid Indian state or union territory."),
+  postalCode: z.string().trim().regex(pinPattern, "Enter a six-digit Indian PIN code").refine(pin => pinStateOptions(pin).length !== 0, "PIN code not found."),
+  state: z.string().trim(),
   country: z.string().trim().min(1, "Enter your country."),
 });
 
@@ -20,6 +19,9 @@ export const checkoutSchema = checkoutAddressSchema.extend({
     (value) => Array.from(value).length <= ORDER_INSTRUCTIONS_LIMIT,
     `Use at most ${ORDER_INSTRUCTIONS_LIMIT} characters`,
   ).optional(),
+}).refine(data => !pinStateOptions(data.postalCode).length || stateMatchesPin(data.postalCode, data.state), {
+  message: "Select the state for this PIN code.",
+  path: ["state"],
 });
 
 export type CheckoutFormValues = z.infer<typeof checkoutSchema>;

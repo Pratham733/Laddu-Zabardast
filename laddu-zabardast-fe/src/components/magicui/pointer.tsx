@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { styled } from "@mui/material/styles";
 import { cn } from "@/lib/utils";
 import {
   AnimatePresence,
@@ -6,6 +8,8 @@ import {
   useMotionValue,
 } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+
+const PointerMotionRoot = styled(motion.div)({ pointerEvents: "none", position: "fixed", zIndex: 50 });
 
 interface PointerProps extends Omit<HTMLMotionProps<"div">, "ref"> {}
 
@@ -67,11 +71,10 @@ export function Pointer({
 
   return (
     <>
-      <div ref={containerRef} />
+      <Box ref={containerRef} />
       <AnimatePresence>
         {isActive && (
-          <motion.div
-            className="transform-[translate(-50%,-50%)] pointer-events-none fixed z-50"
+          <PointerMotionRoot
             style={{
               top: y,
               left: x,
@@ -110,7 +113,7 @@ export function Pointer({
                 <path d="M14.082 2.182a.5.5 0 0 1 .103.557L8.528 15.467a.5.5 0 0 1-.917-.007L5.57 10.694.803 8.652a.5.5 0 0 1-.006-.916l12.728-5.657a.5.5 0 0 1 .556.103z" />
               </svg>
             )}
-          </motion.div>
+          </PointerMotionRoot>
         )}
       </AnimatePresence>
     </>

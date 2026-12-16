@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useStorefront } from "@/context/storefront-context";
@@ -10,7 +12,14 @@ export default function AccountDeletionPage() {
   const requestLink = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   return (
-    <div className="container mx-auto px-4 py-8 md:px-6 md:py-12">
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "3rem",
+      },
+      px: "1rem",
+      py: "2rem",
+    }]}>
       <Card className="mx-auto max-w-3xl">
         <CardHeader>
           <h1 className="text-3xl font-bold">Delete your Laddu Zabardast account</h1>
@@ -33,6 +42,6 @@ export default function AccountDeletionPage() {
           <Link to="/privacy-policy" className="underline underline-offset-4">Read the Laddu Zabardast privacy policy</Link>
         </CardContent>
       </Card>
-    </div>
+    </Box>
   );
 }

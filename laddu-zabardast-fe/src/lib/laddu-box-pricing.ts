@@ -1,5 +1,5 @@
 export const LADDU_BOX_SIZES = [9, 16] as const;
-export const LADDU_BOX_VARIETY_LIMIT = { 9: 3, 16: 4 } as const;
+export const LADDU_BOX_VARIETIES = { 9: 3, 16: 4 } as const;
 export type LadduBoxSize = (typeof LADDU_BOX_SIZES)[number];
 
 type BoxPack = { count: number; price: number };

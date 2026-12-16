@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { LayoutSlot } from "@/components/ui/layout";
 import React, { CSSProperties, ComponentPropsWithoutRef } from "react";
 import { cn } from "@/lib/utils";
 
@@ -51,19 +53,35 @@ export const ShimmerButton = React.forwardRef<
         {...props}
       >
         {/* spark container */}
-        <div className="-z-30 blur-[2px] absolute inset-0 overflow-visible [container-type:size]">
+        <Box sx={{
+          position: "absolute",
+          inset: "0px",
+          zIndex: -30,
+          overflow: "visible",
+          "--tw-blur": "blur(2px)",
+          filter: "var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)",
+          containerType: "size",
+        }}>
           {/* spark */}
-          <div className="absolute inset-0 h-[100cqh] animate-shimmer-slide [aspect-ratio:1] [border-radius:0] [mask:none]">
+          <LayoutSlot utilityClasses="animate-shimmer-slide" sx={{ position: "absolute", inset: "0px", height: "100cqh", aspectRatio: "1", borderRadius: "0", mask: "none" }}>
             {/* spark before */}
-            <div className="absolute -inset-full w-auto rotate-0 animate-spin-around [background:conic-gradient(from_calc(270deg-(var(--spread)*0.5)),transparent_0,var(--shimmer-color)_var(--spread),transparent_var(--spread))] [translate:0_0]" />
-          </div>
-        </div>
+            <LayoutSlot utilityClasses="animate-spin-around" sx={{
+              position: "absolute",
+              inset: "-100%",
+              width: "auto",
+              "--tw-rotate": "0deg",
+              transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+              background: "conic-gradient(from calc(270deg - (var(--spread) * 0.5)),transparent 0,var(--shimmer-color) var(--spread),transparent var(--spread))",
+              translate: "0 0",
+            }} />
+          </LayoutSlot>
+        </Box>
 
         {children}
 
         {/* Highlight */}
-        <div
-          className={cn(
+        <LayoutSlot
+          utilityClasses={cn(
             "insert-0 absolute size-full",
             "rounded-2xl px-4 py-1.5 text-sm font-medium shadow-[inset_0_-8px_10px_#ffffff1f]",
             "transform-gpu transition-all duration-300 ease-in-out",
@@ -73,8 +91,8 @@ export const ShimmerButton = React.forwardRef<
         />
 
         {/* backdrop */}
-        <div
-          className={cn(
+        <LayoutSlot
+          utilityClasses={cn(
             "absolute -z-20 [background:var(--bg)] [border-radius:var(--radius)] [inset:var(--cut)]",
           )}
         />

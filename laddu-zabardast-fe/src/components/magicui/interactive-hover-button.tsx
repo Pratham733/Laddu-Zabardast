@@ -1,40 +1,4 @@
-// import React from "react";
-// import { ArrowRight } from "lucide-react";
-// import { cn } from "@/lib/utils";
-
-// interface InteractiveHoverButtonProps
-//   extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
-
-// export const InteractiveHoverButton = React.forwardRef<
-//   HTMLButtonElement,
-//   InteractiveHoverButtonProps
-// >(({ children, className, ...props }, ref) => {
-//   return (
-//     <button
-//       ref={ref}
-//       className={cn(
-//         "group relative w-auto cursor-pointer overflow-hidden rounded-full border bg-background p-2 px-6 text-center font-semibold",
-//         className,
-//       )}
-//       {...props}
-//     >
-//       <div className="flex items-center gap-2">
-//         <div className="h-2 w-2 rounded-full bg-primary transition-all duration-300 group-hover:scale-[100.8]"></div>
-//         <span className="inline-block transition-all duration-300 group-hover:translate-x-12 group-hover:opacity-0">
-//           {children}
-//         </span>
-//       </div>
-//       <div className="absolute top-0 z-10 flex h-full w-full translate-x-12 items-center justify-center gap-2 text-primary-foreground opacity-0 transition-all duration-300 group-hover:-translate-x-5 group-hover:opacity-100">
-//         <span>{children}</span>
-//         <ArrowRight />
-//       </div>
-//     </button>
-//   );
-// });
-
-// InteractiveHoverButton.displayName = "InteractiveHoverButton";
-
-
+import Box from "@mui/material/Box";
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -56,16 +20,62 @@ export const InteractiveHoverButton = React.forwardRef<
       {...props}
     >
       {/* Initial State */}
-      <div className="flex items-center gap-2 transition-all duration-300 group-hover:translate-x-12 group-hover:opacity-0">
-        <div className="h-2 w-2 rounded-full bg-primary transition-transform duration-300 group-hover:scale-[100.8]" />
+      <Box sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: "0.5rem",
+        transitionProperty: "all",
+        transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+        transitionDuration: "300ms",
+        animationDuration: "300ms",
+        ".group:hover &": {
+          "--tw-translate-x": "3rem",
+          transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+          opacity: 0,
+        },
+      }}>
+        <Box sx={{
+          height: "0.5rem",
+          width: "0.5rem",
+          borderRadius: "9999px",
+          backgroundColor: "hsl(var(--primary))",
+          transitionProperty: "transform",
+          transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+          transitionDuration: "300ms",
+          animationDuration: "300ms",
+          ".group:hover &": {
+            "--tw-scale-x": "100.8",
+            "--tw-scale-y": "100.8",
+            transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+          },
+        }} />
         <span>{children}</span>
-      </div>
+      </Box>
 
       {/* Hover State */}
-      <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 text-primary-foreground opacity-0 transition-all duration-300 group-hover:-translate-x-5 group-hover:opacity-100">
+      <Box sx={{
+        position: "absolute",
+        inset: "0px",
+        zIndex: 10,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "0.5rem",
+        color: "hsl(var(--primary-foreground))",
+        opacity: 0,
+        transitionProperty: "all",
+        transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+        transitionDuration: "300ms",
+        animationDuration: "300ms",
+        ".group:hover &": {
+          "--tw-translate-x": "-1.25rem",
+          transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+          opacity: 1,
+        },
+      }}>
         <span>{children}</span>
         <ArrowRight />
-      </div>
+      </Box>
     </button>
   );
 });

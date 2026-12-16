@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import React, {
   createContext,
   useContext,
@@ -115,19 +116,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   if (connectionError) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-sm flex-col items-center justify-center gap-4 px-6 text-center">
+      <Box sx={{
+        mx: "auto",
+        display: "flex",
+        minHeight: "100vh",
+        maxWidth: "24rem",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "1rem",
+        px: "1.5rem",
+        textAlign: "center",
+      }}>
         <h1 className="text-xl font-semibold">Cannot reach the store</h1>
         <p className="text-sm text-muted-foreground">Check your connection and try again.</p>
         <Button onClick={() => window.location.reload()}>Try again</Button>
-      </div>
+      </Box>
     );
   }
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
+      <Box sx={{ display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center" }}>
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
+      </Box>
     );
   }
 

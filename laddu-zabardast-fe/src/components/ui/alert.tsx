@@ -1,3 +1,4 @@
+import { LayoutSlot } from "@/components/ui/layout";
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 
@@ -23,10 +24,10 @@ const Alert = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants>
 >(({ className, variant, ...props }, ref) => (
-  <div
+  <LayoutSlot
     ref={ref}
     role="alert"
-    className={cn(alertVariants({ variant }), className)}
+    utilityClasses={cn(alertVariants({ variant }), className)}
     {...props}
   />
 ))
@@ -48,9 +49,9 @@ const AlertDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <div
+  <LayoutSlot
     ref={ref}
-    className={cn("text-sm [&_p]:leading-relaxed", className)}
+    utilityClasses={cn("text-sm [&_p]:leading-relaxed", className)}
     {...props}
   />
 ))

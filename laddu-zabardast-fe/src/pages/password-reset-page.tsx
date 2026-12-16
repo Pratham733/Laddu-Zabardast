@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button-new";
@@ -71,12 +72,19 @@ export default function PasswordResetPage({ reset = false }: { reset?: boolean }
           </Button>
         </form>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+      <Box sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        columnGap: "1rem",
+        rowGap: "0.5rem",
+        fontSize: "0.875rem",
+        lineHeight: "1.25rem",
+      }}>
         <Link to="/login" className="text-primary hover:underline">Back to login</Link>
         {reset && !message && (
           <Link to="/forgot-password" className="text-primary hover:underline">Request a new link</Link>
         )}
-      </div>
+      </Box>
     </section>
   );
 }

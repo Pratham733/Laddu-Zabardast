@@ -1,3 +1,6 @@
+import Box from "@mui/material/Box";
+import { LayoutSlot } from "@/components/ui/layout";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ProductReviews, ReviewSummary, useProductReviews } from "@/components/product-reviews";
@@ -15,7 +18,7 @@ import {
   getProductById,
   getProducts,
 } from "@/routes/products";
-import { Container, Column, Row, Box, Section } from "@/components/ui/layout";
+
 
 const productAction = "h-11 rounded-xl px-4 font-semibold shadow-none";
 const primaryAction = `${productAction} bg-orange-700 text-white hover:bg-orange-800`;
@@ -43,10 +46,6 @@ function ProductDetails({ productId }: PageProps["params"]) {
 
   useEffect(() => {
     let active = true;
-    setProductLoading(true);
-    setProduct(null);
-    setSweetener(undefined);
-    setPackId("");
     getProductById(productId)
       .then(({ product }) => { if (active) setProduct(product); })
       .catch((error) => { if (active) console.error("Could not load product:", error); })
@@ -72,13 +71,20 @@ function ProductDetails({ productId }: PageProps["params"]) {
     return () => { active = false; };
   }, [product]);
 
-  if (productLoading) return <Container className="p-8 text-center">Loading product…</Container>;
+  if (productLoading) return <Box sx={[storefrontContainer, {
+    padding: "2rem",
+    textAlign: "center",
+  }]}>Loading product…</Box>;
 
   if (!product) {
     return (
-      <Container className="p-8 text-center text-red-500">
+      <Box sx={[storefrontContainer, {
+        padding: "2rem",
+        textAlign: "center",
+        color: "rgb(239 68 68)",
+      }]}>
         Product not found.
-      </Container>
+      </Box>
     );
   }
 
@@ -90,9 +96,22 @@ function ProductDetails({ productId }: PageProps["params"]) {
   const available = product.available !== false;
   const saved = wishlist.some((item) => item.id === product.id);
   return (
-    <Container className="max-w-6xl px-4 py-4 sm:p-6 md:p-8">
-      <Box className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-8">
-        <Box className="relative aspect-square">
+    <Box sx={{
+      width: "100%",
+      mx: "auto",
+      maxWidth: "72rem",
+      px: "1rem",
+      py: "1rem",
+      [layoutMedia.sm]: { padding: "1.5rem" },
+      [layoutMedia.md]: { padding: "2rem" },
+    }}>
+      <Box sx={{
+        display: "grid",
+        gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+        gap: "1.25rem",
+        [layoutMedia.md]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "2rem" },
+      }}>
+        <Box sx={{ position: "relative", aspectRatio: "1 / 1" }}>
           <Image
             src={product.imageUrl}
             alt={product.name}
@@ -101,7 +120,7 @@ function ProductDetails({ productId }: PageProps["params"]) {
             priority
           />
         </Box>
-        <Column className="min-w-0 break-words">
+        <Box sx={{ display: "flex", minWidth: "0px", flexDirection: "column", overflowWrap: "break-word" }}>
           <h1 className="text-3xl font-bold">{product.name}</h1>
           <ReviewSummary reviews={reviews.items} />
           <p className="mb-4 flex flex-wrap items-baseline gap-x-3 text-xl">
@@ -113,10 +132,10 @@ function ProductDetails({ productId }: PageProps["params"]) {
             {(pack?.label || product.weight) && ` · ${pack?.label || product.weight}`}
           </p>
           <p className="mb-4 text-sm font-medium" role="status">{available ? "In stock" : "Out of stock"}</p>
-          <Box className="prose max-w-none mb-6">
+          <LayoutSlot utilityClasses="prose" sx={{ marginBottom: "1.5rem", maxWidth: "none" }}>
             <h2 className="mb-2 font-semibold">Description</h2>
             <p className="whitespace-pre-wrap">{product.description || "No description available."}</p>
-          </Box>
+          </LayoutSlot>
           {!!product.packSizes?.length && <label className="mb-4 block min-w-0 max-w-xs text-sm font-medium">
             Size
             <select className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-2"
@@ -125,10 +144,15 @@ function ProductDetails({ productId }: PageProps["params"]) {
               {product.packSizes.map(size => <option key={size.id} value={size.id}>{size.label}</option>)}
             </select>
           </label>}
-          {product.category === "laddu" && <div className="mb-4"><SweetenerSelect product={product} value={option?.value} onChange={setSweetener} disabled={!available} /></div>}
+          {product.category === "laddu" && <Box sx={{ marginBottom: "1rem" }}><SweetenerSelect product={product} value={option?.value} onChange={setSweetener} disabled={!available} /></Box>}
           <ProductFoodDetails product={product} sweetener={option?.value} />
           <ProductDeliveryCheck price={price} />
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Box sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gap: "0.5rem",
+            [layoutMedia.sm]: { display: "flex", flexWrap: "wrap" },
+          }}>
             <Button type="button" className={primaryAction} disabled={!available || !product.id}
               onClick={() => navigate(`/checkout?${new URLSearchParams({ buyNow: productId, ...(option ? { sweetener: option.value } : {}), ...(pack ? { pack: pack.id } : {}) })}`)}>
               Buy Now
@@ -144,20 +168,26 @@ function ProductDetails({ productId }: PageProps["params"]) {
               onClick={() => saved ? removeFromWishlist(product) : addToWishlist(product)}>
               {saved ? "Remove from Wishlist" : "Add to Wishlist"}
             </Button>
-          </div>
-        </Column>
+          </Box>
+        </Box>
       </Box>
       <ProductReviews productId={productId} reviews={reviews} />
-      <Section className="mt-16">
+      <Box component="section" sx={{ marginTop: "4rem" }}>
         <h2 className="text-2xl font-bold mb-8">Related Products</h2>
-        <Box className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
+        <Box sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+          gap: "0.75rem",
+          [layoutMedia.md]: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "1.5rem" },
+          [layoutMedia.lg]: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+        }}>
           {relatedProducts.map((p) => (
             <Box key={p.id}>
               <ProductCard product={p} />
             </Box>
           ))}
         </Box>
-      </Section>
-    </Container>
+      </Box>
+    </Box>
   );
 }

@@ -1,5 +1,8 @@
 //src/components/ui/sidebar.tsx
 
+import Box from "@mui/material/Box";
+import { LayoutSlot } from "@/components/ui/layout";
+import { layoutMedia } from "@/constants/layout";
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { VariantProps, cva } from "class-variance-authority";
@@ -142,7 +145,7 @@ const SidebarProvider = React.forwardRef<
     return (
       <SidebarContext.Provider value={contextValue}>
         <TooltipProvider delayDuration={0}>
-          <div
+          <LayoutSlot
             style={
               {
                 "--sidebar-width": SIDEBAR_WIDTH,
@@ -150,7 +153,7 @@ const SidebarProvider = React.forwardRef<
                 ...style,
               } as React.CSSProperties
             }
-            className={cn(
+            utilityClasses={cn(
               "group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-sidebar",
               className,
             )}
@@ -158,7 +161,7 @@ const SidebarProvider = React.forwardRef<
             {...props}
           >
             {children}
-          </div>
+          </LayoutSlot>
         </TooltipProvider>
       </SidebarContext.Provider>
     );
@@ -189,8 +192,8 @@ const Sidebar = React.forwardRef<
 
     if (collapsible === "none") {
       return (
-        <div
-          className={cn(
+        <LayoutSlot
+          utilityClasses={cn(
             "flex h-full w-[--sidebar-width] flex-col bg-sidebar text-sidebar-foreground",
             className,
           )}
@@ -198,7 +201,7 @@ const Sidebar = React.forwardRef<
           {...props}
         >
           {children}
-        </div>
+        </LayoutSlot>
       );
     }
 
@@ -216,24 +219,24 @@ const Sidebar = React.forwardRef<
             }
             side={side}
           >
-            <div className="flex h-full w-full flex-col">{children}</div>
+            <Box sx={{ display: "flex", height: "100%", width: "100%", flexDirection: "column" }}>{children}</Box>
           </SheetContent>
         </Sheet>
       );
     }
 
     return (
-      <div
+      <LayoutSlot
         ref={ref}
-        className="group peer hidden md:block text-sidebar-foreground"
+        utilityClasses="group peer" sx={{ display: "none", color: "hsl(var(--sidebar-foreground))", [layoutMedia.md]: { display: "block" } }}
         data-state={state}
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-variant={variant}
         data-side={side}
       >
         {/* This is what handles the sidebar gap on desktop */}
-        <div
-          className={cn(
+        <LayoutSlot
+          utilityClasses={cn(
             "duration-200 relative h-svh w-[--sidebar-width] bg-transparent transition-[width] ease-linear",
             "group-data-[collapsible=offcanvas]:w-0",
             "group-data-[side=right]:rotate-180",
@@ -242,8 +245,8 @@ const Sidebar = React.forwardRef<
               : "group-data-[collapsible=icon]:w-[--sidebar-width-icon]",
           )}
         />
-        <div
-          className={cn(
+        <LayoutSlot
+          utilityClasses={cn(
             "duration-200 fixed inset-y-0 z-10 hidden h-svh w-[--sidebar-width] transition-[left,right,width] ease-linear md:flex",
             side === "left"
               ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
@@ -256,14 +259,28 @@ const Sidebar = React.forwardRef<
           )}
           {...props}
         >
-          <div
+          <Box
             data-sidebar="sidebar"
-            className="flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow"
+            sx={{
+            display: "flex",
+            height: "100%",
+            width: "100%",
+            flexDirection: "column",
+            backgroundColor: "hsl(var(--sidebar-background))",
+            ".group[data-variant=\"floating\"] &": {
+              borderRadius: "var(--radius)",
+              borderWidth: "1px",
+              borderColor: "hsl(var(--sidebar-border))",
+              "--tw-shadow": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+              "--tw-shadow-colored": "0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color)",
+              boxShadow: "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+            },
+          }}
           >
             {children}
-          </div>
-        </div>
-      </div>
+          </Box>
+        </LayoutSlot>
+      </LayoutSlot>
     );
   },
 );
@@ -367,10 +384,10 @@ const SidebarHeader = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
   return (
-    <div
+    <LayoutSlot
       ref={ref}
       data-sidebar="header"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      utilityClasses={cn("flex flex-col gap-2 p-2", className)}
       {...props}
     />
   );
@@ -382,10 +399,10 @@ const SidebarFooter = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
   return (
-    <div
+    <LayoutSlot
       ref={ref}
       data-sidebar="footer"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      utilityClasses={cn("flex flex-col gap-2 p-2", className)}
       {...props}
     />
   );
@@ -412,10 +429,10 @@ const SidebarContent = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
   return (
-    <div
+    <LayoutSlot
       ref={ref}
       data-sidebar="content"
-      className={cn(
+      utilityClasses={cn(
         "flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
         className,
       )}
@@ -430,10 +447,10 @@ const SidebarGroup = React.forwardRef<
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => {
   return (
-    <div
+    <LayoutSlot
       ref={ref}
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      utilityClasses={cn("relative flex w-full min-w-0 flex-col p-2", className)}
       {...props}
     />
   );
@@ -488,10 +505,10 @@ const SidebarGroupContent = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => (
-  <div
+  <LayoutSlot
     ref={ref}
     data-sidebar="group-content"
-    className={cn("w-full text-sm", className)}
+    utilityClasses={cn("w-full text-sm", className)}
     {...props}
   />
 ));
@@ -639,10 +656,10 @@ const SidebarMenuBadge = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div">
 >(({ className, ...props }, ref) => (
-  <div
+  <LayoutSlot
     ref={ref}
     data-sidebar="menu-badge"
-    className={cn(
+    utilityClasses={cn(
       "absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-medium tabular-nums text-sidebar-foreground select-none pointer-events-none",
       "peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[active=true]/menu-button:text-sidebar-accent-foreground",
       "peer-data-[size=sm]/menu-button:top-1",
@@ -668,10 +685,10 @@ const SidebarMenuSkeleton = React.forwardRef<
   }, []);
 
   return (
-    <div
+    <LayoutSlot
       ref={ref}
       data-sidebar="menu-skeleton"
-      className={cn("rounded-md h-8 flex gap-2 px-2 items-center", className)}
+      utilityClasses={cn("rounded-md h-8 flex gap-2 px-2 items-center", className)}
       {...props}
     >
       {showIcon && (
@@ -689,7 +706,7 @@ const SidebarMenuSkeleton = React.forwardRef<
           } as React.CSSProperties
         }
       />
-    </div>
+    </LayoutSlot>
   );
 });
 SidebarMenuSkeleton.displayName = "SidebarMenuSkeleton";

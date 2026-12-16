@@ -1,6 +1,8 @@
 
 "use client"
 
+import Box from "@mui/material/Box";
+import { LayoutSlot } from "@/components/ui/layout";
 import * as React from "react"
 import useEmblaCarousel from "embla-carousel-react"
 import type {
@@ -133,16 +135,16 @@ const Carousel = React.forwardRef<
           canScrollNext,
         }}
       >
-        <div
+        <LayoutSlot
           ref={ref}
           onKeyDownCapture={handleKeyDown}
-          className={cn("relative", className)}
+          utilityClasses={cn("relative", className)}
           role="region"
           aria-roledescription="carousel"
           {...props}
         >
           {children}
-        </div>
+        </LayoutSlot>
       </CarouselContext.Provider>
     )
   }
@@ -156,17 +158,17 @@ const CarouselContent = React.forwardRef<
   const { carouselRef, orientation } = useCarousel()
 
   return (
-    <div ref={carouselRef} className="overflow-hidden">
-      <div
+    <Box ref={carouselRef} sx={{ overflow: "hidden" }}>
+      <LayoutSlot
         ref={ref}
-        className={cn(
+        utilityClasses={cn(
           "flex",
           orientation === "horizontal" ? "-ml-4" : "-mt-4 flex-col",
           className
         )}
         {...props}
       />
-    </div>
+    </Box>
   )
 })
 CarouselContent.displayName = "CarouselContent"
@@ -178,11 +180,11 @@ const CarouselItem = React.forwardRef<
   const { orientation } = useCarousel()
 
   return (
-    <div
+    <LayoutSlot
       ref={ref}
       role="group"
       aria-roledescription="slide"
-      className={cn(
+      utilityClasses={cn(
         "min-w-0 shrink-0 grow-0 basis-full",
         orientation === "horizontal" ? "pl-4" : "pt-4",
         className

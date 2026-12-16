@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { layoutMedia } from "@/constants/layout";
 import { useEffect, useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button-new";
@@ -80,8 +82,8 @@ export default function InvoiceHistoryPanel() {
   }
 
   return <section aria-labelledby="invoice-history-title" className="space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "1rem" }}>
+      <Box>
         <h2 id="invoice-history-title" className="text-xl font-semibold">Invoice history</h2>
         <label htmlFor="invoice-month" className="mt-2 block text-sm font-medium">Invoice month</label>
         <Input id="invoice-month" type="month" value={month} disabled={Boolean(busy)} className="mt-1 min-h-11 w-auto"
@@ -91,16 +93,25 @@ export default function InvoiceHistoryPanel() {
             resetResults();
             setMonth(value);
           }} />
-      </div>
+      </Box>
       {Boolean(rows?.length) && <Button className="min-h-11" disabled={!selected.size || Boolean(busy)} onClick={() => void download()}>
         <Download />{busy === "archive" ? "Preparing ZIP…" : `Download selected (${selected.size})`}
       </Button>}
-    </div>
+    </Box>
     {downloadError && <p className="text-sm text-destructive" role="alert">{downloadError}</p>}
     {loadError ? <ErrorState message={loadError} onRetry={() => { resetResults(); setAttempt(value => value + 1); }} />
       : !rows ? <LoadingState label="Loading invoices…" />
       : rows.length === 0 ? <EmptyState title="No invoices for this month" description="Choose another month to view its invoices." />
-      : <div className="divide-y rounded-xl border bg-card">
+      : <Box sx={{
+        "& > :not([hidden]) ~ :not([hidden])": {
+          "--tw-divide-y-reverse": "0",
+          borderTopWidth: "calc(1px * calc(1 - var(--tw-divide-y-reverse)))",
+          borderBottomWidth: "calc(1px * var(--tw-divide-y-reverse))",
+        },
+        borderRadius: "0.75rem",
+        borderWidth: "1px",
+        backgroundColor: "hsl(var(--card))",
+      }}>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2 text-sm font-semibold">
           <input type="checkbox" checked={allSelected} disabled={Boolean(busy)} className="h-4 w-4 accent-primary"
             onChange={event => setSelected(event.target.checked ? new Set(rows.map(row => row.orderId)) : new Set())} />
@@ -109,7 +120,12 @@ export default function InvoiceHistoryPanel() {
         <ul className="divide-y" aria-label="Monthly invoices">
           {rows.map(row => (
             <li key={row.orderId} className="px-4 py-2">
-              <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <Box sx={{
+                display: "grid",
+                alignItems: "center",
+                gap: "0.75rem",
+                [layoutMedia.sm]: { gridTemplateColumns: "minmax(0,1fr) auto" },
+              }}>
               <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3">
                 <input type="checkbox" checked={selected.has(row.orderId)} disabled={Boolean(busy)} onChange={() => toggle(row.orderId)}
                   className="h-4 w-4 shrink-0 accent-primary" />
@@ -118,7 +134,7 @@ export default function InvoiceHistoryPanel() {
                   <span className="block break-words text-xs text-muted-foreground">{row.number} · {invoiceDate.format(new Date(row.issuedAt))} · {formatMoney(row.totalAmount)}</span>
                 </span>
               </label>
-              <div className="flex flex-wrap gap-2">
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
               <Button type="button" variant="outline" className="min-h-11 shrink-0"
                 aria-expanded={expanded === row.orderId} aria-controls={`invoice-order-${row.orderId}`}
                 onClick={() => setExpanded(expanded === row.orderId ? undefined : row.orderId)}>
@@ -129,15 +145,15 @@ export default function InvoiceHistoryPanel() {
                 aria-label={`Download invoice ${row.number}`} onClick={() => void download(row.orderId)}>
                 <Download />{busy === row.orderId ? "Preparing…" : "Download invoice"}
               </Button>
-              </div>
-              </div>
-              <div id={`invoice-order-${row.orderId}`} hidden={expanded !== row.orderId}>
+              </Box>
+              </Box>
+              <Box id={`invoice-order-${row.orderId}`} hidden={expanded !== row.orderId}>
                 {expanded === row.orderId && <InvoiceOrderDetails orderId={row.orderId} />}
-              </div>
+              </Box>
             </li>
           ))}
         </ul>
-      </div>}
+      </Box>}
   </section>;
 }
 
@@ -158,38 +174,46 @@ function InvoiceOrderDetails({ orderId }: { orderId: string }) {
   }, [orderId, attempt]);
 
   const shipping = order?.shippingDetails;
-  return <div className="mt-3 space-y-3 border-t py-3">
+  return <Box sx={{
+    marginTop: "0.75rem",
+    "& > :not([hidden]) ~ :not([hidden])": {
+      marginTop: "0.75rem",
+      marginBottom: "0px",
+    },
+    borderTopWidth: "1px",
+    py: "0.75rem",
+  }}>
     {error ? /order not found/i.test(error)
       ? <p className="text-sm text-muted-foreground">The original order is unavailable. Its PDF is still available above.</p>
       : <ErrorState message={error} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />
     : !order ? <LoadingState label="Loading order details…" />
     : <>
-      <div className="flex flex-wrap items-center gap-2">
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
         <StatusBadge status={orderStatus(order)} />
         <StatusBadge status={statusValue(order.paymentStatus)} />
         {order.paymentMethod && <span className="text-sm text-muted-foreground">
           {["cod", "cash"].includes(order.paymentMethod) ? "Cash on delivery" : order.paymentMethod.toUpperCase()}
         </span>}
-      </div>
+      </Box>
       <h3 className="text-sm font-semibold">Items ordered</h3>
       <ul className="divide-y rounded-lg bg-muted/30 px-3">
         {order.items.map((item, index) => (
           <li className="flex justify-between gap-3 py-3 text-sm" key={`${item.id ?? item.productId}-${index}`}>
-            <div className="min-w-0">
+            <Box sx={{ minWidth: "0px" }}>
               <p className="break-words font-medium">{item.quantity} × {item.name}</p>
               {item.sweetener && <p className="text-muted-foreground">{sweetenerLabel(item.sweetener)}</p>}
               <BoxContents box={item.box} />
-            </div>
+            </Box>
             <span className="shrink-0 tabular-nums">{formatMoney(item.price * item.quantity)}</span>
           </li>
         ))}
       </ul>
-      {shipping && <div className="text-sm">
+      {shipping && <Box sx={{ fontSize: "0.875rem", lineHeight: "1.25rem" }}>
         <h3 className="font-semibold">Delivery and contact</h3>
         <p className="break-words">{[shipping.address || shipping.streetAddress, shipping.city, shipping.state, shipping.postalCode || shipping.zip, shipping.country].filter(Boolean).join(", ")}</p>
         <p className="break-all text-muted-foreground">{[shipping.email || order.email, shipping.phone].filter(Boolean).join(" · ")}</p>
-      </div>}
+      </Box>}
       <OrderInstructions instructions={order.instructions} />
     </>}
-  </div>;
+  </Box>;
 }

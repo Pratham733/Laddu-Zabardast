@@ -1,3 +1,4 @@
+import { LayoutSlot } from "@/components/ui/layout";
 import { motion } from "framer-motion";
 import { CSSProperties, ReactElement, useEffect, useState } from "react";
 
@@ -127,8 +128,8 @@ export const SparklesText: React.FC<SparklesTextProps> = ({
   }, [colors.first, colors.second, sparklesCount]);
 
   return (
-    <div
-      className={cn("text-6xl font-bold", className)}
+    <LayoutSlot
+      utilityClasses={cn("text-6xl font-bold", className)}
       {...props}
       style={
         {
@@ -143,6 +144,6 @@ export const SparklesText: React.FC<SparklesTextProps> = ({
         ))}
         <strong>{children}</strong>
       </span>
-    </div>
+    </LayoutSlot>
   );
 };

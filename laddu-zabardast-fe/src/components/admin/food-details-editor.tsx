@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useState } from "react";
 import { FOOD_DETAIL_FIELDS, SWEETENERS, type FoodDetails, type Sweetener, type VariantFoodDetails } from "@/models/product";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +21,7 @@ export function FoodDetailsEditor({ hasVariants, shared, variants, onChange }: P
   return (
     <fieldset className="space-y-3 rounded-lg border p-3">
       <legend className="px-1 text-sm font-semibold">Food details</legend>
-      {hasVariants && <div>
+      {hasVariants && <Box>
         <Label htmlFor="food-details-scope">Edit details for</Label>
         <select id="food-details-scope" value={choice} onChange={event => setActiveChoice(event.target.value as typeof choice)}
           className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -30,9 +31,9 @@ export function FoodDetailsEditor({ hasVariants, shared, variants, onChange }: P
         <p className="mt-2 text-xs text-muted-foreground">{choice === "shared"
           ? "Only enter information that applies to every option. Set differences under the individual option."
           : "Leave a field blank to use the shared value."}</p>
-      </div>}
+      </Box>}
       {FOOD_DETAIL_FIELDS.map(({ key, label, max }) => (
-        <div key={key}>
+        <Box key={key}>
           <Label htmlFor={`food-detail-${key}`}>{label}</Label>
           <Textarea id={`food-detail-${key}`} value={values[key] ?? ""} maxLength={max} rows={2}
             className="mt-1 min-h-14" placeholder={choice !== "shared" ? shared[key] : undefined}
@@ -41,7 +42,7 @@ export function FoodDetailsEditor({ hasVariants, shared, variants, onChange }: P
               if (choice === "shared") onChange(next, variants);
               else onChange(shared, { ...variants, [choice]: next });
             }} />
-        </div>
+        </Box>
       ))}
     </fieldset>
   );

@@ -22,6 +22,10 @@ const aliases: Record<string, string> = {
 
 const stateKey = (value: string) => value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 
+export function gstStateName(code: string): string {
+  return stateNames[code];
+}
+
 export function gstStateCode(state = ""): string | undefined {
   const key = stateKey(state);
   if (Object.hasOwn(aliases, key)) return aliases[key];

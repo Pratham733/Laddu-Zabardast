@@ -1,3 +1,6 @@
+import Box from "@mui/material/Box";
+import { LayoutSlot } from "@/components/ui/layout";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { OrderInstructions } from "@/components/order-instructions";
 import { OrderHistoryActions } from "@/components/order-history-actions";
 import { sweetenerLabel } from "@/lib/sweeteners";
@@ -6,7 +9,7 @@ import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "@/components/store-feedback";
 import Image from "next/image";
 import { useEffect, useState, useMemo } from "react";
-import { Container, Column, Row, Box } from "@/components/ui/layout";
+
 import {
   Card,
   CardContent,
@@ -189,31 +192,52 @@ export default function OrdersPage() {
 
   if (error)
     return (
-      <Container className="px-4 py-8"><ErrorState message={error} onRetry={() => setAttempt(value => value + 1)} /></Container>
+      <Box sx={[storefrontContainer, {
+        px: "1rem",
+        py: "2rem",
+      }]}><ErrorState message={error} onRetry={() => setAttempt(value => value + 1)} /></Box>
     );
 
   const totalOrders = orders.length;
 
   return (
-    <Container className="px-2 py-6 md:px-4 md:py-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your orders</h1><p className="mt-2 text-sm text-muted-foreground">Track deliveries and revisit your favourites.</p></div><Button component={Link} to="/shop" variant="outlined" sx={{ minHeight: 44 }}>Continue shopping</Button></header>
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: { paddingLeft: "1rem", paddingRight: "1rem", paddingTop: "2rem", paddingBottom: "2rem" },
+      px: "0.5rem",
+      py: "1.5rem",
+    }]}>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3"><Box><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your orders</h1><p className="mt-2 text-sm text-muted-foreground">Track deliveries and revisit your favourites.</p></Box><Button component={Link} to="/shop" variant="outlined" sx={{ minHeight: 44 }}>Continue shopping</Button></header>
       {totalOrders === 0 ? (
         <EmptyState title="No orders yet" description="Your orders will appear here after checkout." href="/shop" action="Explore the collection" />
       ) : (
-        <Column className="space-y-8">
+        <Box sx={{
+          display: "flex",
+          flexDirection: "column",
+          "& > :not([hidden]) ~ :not([hidden])": {
+            marginTop: "2rem",
+            marginBottom: "0px",
+          },
+        }}>
           {Object.entries(groupedOrders).map(([monthYear, ordersInMonth]) => (
             <section key={monthYear}>
               <h2 className="text-lg font-semibold mb-3 pb-1 border-b border-border">
                 {monthYear}
               </h2>
-              <Column className="space-y-4">
+              <Box sx={{
+                display: "flex",
+                flexDirection: "column",
+                "& > :not([hidden]) ~ :not([hidden])": {
+                  marginTop: "1rem",
+                  marginBottom: "0px",
+                },
+              }}>
                 {ordersInMonth.map((order) => (
                   <Card
                     key={order.id}
                     className="shadow-sm hover:shadow-md transition-shadow"
                   >
                     <CardHeader className="flex flex-row justify-between items-center pb-1 gap-3">
-                      <Box className="flex-grow">
+                      <Box sx={{ flexGrow: 1 }}>
                         <CardTitle className="text-base font-semibold flex items-center gap-2">
                           {statusIcon(order.status)}
                           Order #{order.id.slice(-6).toUpperCase()}
@@ -225,15 +249,15 @@ export default function OrdersPage() {
                       <Box>{statusBadge(order.status)}</Box>
                     </CardHeader>
                     <CardContent className="pt-1 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1">
-                      <Column className="gap-0.5">
+                      <Box sx={{ display: "flex", flexDirection: "column", gap: "0.125rem" }}>
                         <span className="text-xs text-muted-foreground">
                           {order.items} item(s)
                         </span>
                         <span className="font-bold text-base text-primary">
                           ₹{order.totalAmount.toFixed(2)}
                         </span>
-                      </Column>
-                      <Box className="w-28">
+                      </Box>
+                      <Box sx={{ width: "7rem" }}>
                         <Progress value={statusProgress(order.status)} />
                       </Box>
                       <Button
@@ -266,21 +290,50 @@ export default function OrdersPage() {
                         return item ? { ...current, [order.id]: { ...item, orderStatus: "cancelled", status: "cancelled" } } : current;
                       });
                     }} />
-                    {detailErrors[order.id] && <div className="px-4 pb-4"><ErrorState message={detailErrors[order.id]} onRetry={() => void handleViewDetails(order.id)} /></div>}
+                    {detailErrors[order.id] && <Box sx={{ paddingLeft: "1rem", paddingRight: "1rem", paddingBottom: "1rem" }}><ErrorState message={detailErrors[order.id]} onRetry={() => void handleViewDetails(order.id)} /></Box>}
 
                     {/* Order Details Section - Enhanced Styling and Transition */}
-                    <Box
+                    <LayoutSlot
                       id={`order-details-${order.id}`}
-                      className={`border-t border-border dark:border-zinc-700 ${details[order.id] ? "py-4 px-4 md:px-6" : "hidden"}`}
+                      utilityClasses={`border-t border-border dark:border-zinc-700 ${details[order.id] ? "py-4 px-4 md:px-6" : "hidden"}`}
                     >
                       {details[order.id] && ( // Only render content if details are loaded and visible
-                        <Column className="space-y-4 bg-background dark:bg-zinc-800 p-4 rounded-md shadow-inner">
+                        <Box sx={{
+                          display: "flex",
+                          flexDirection: "column",
+                          "& > :not([hidden]) ~ :not([hidden])": {
+                            marginTop: "1rem",
+                            marginBottom: "0px",
+                          },
+                          borderRadius: "calc(var(--radius) - 2px)",
+                          backgroundColor: "hsl(var(--background))",
+                          padding: "1rem",
+                          "--tw-shadow": "inset 0 2px 4px 0 rgb(0 0 0 / 0.05)",
+                          "--tw-shadow-colored": "inset 0 2px 4px 0 var(--tw-shadow-color)",
+                          boxShadow: "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+                          "&:is(.dark *)": { "--tw-bg-opacity": "1", backgroundColor: "rgb(39 39 42 / var(--tw-bg-opacity, 1))" },
+                        }}>
                           <Box>
                             <h4 className="font-semibold text-md mb-2 text-foreground dark:text-zinc-100 border-b pb-1 dark:border-zinc-700">
                               Shipping Details
                             </h4>
-                            <Box className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                              <Column className="space-y-0.5">
+                            <Box sx={{
+                              display: "grid",
+                              gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+                              columnGap: "1rem",
+                              rowGap: "0.5rem",
+                              fontSize: "0.875rem",
+                              lineHeight: "1.25rem",
+                              [layoutMedia.md]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+                            }}>
+                              <Box sx={{
+                                display: "flex",
+                                flexDirection: "column",
+                                "& > :not([hidden]) ~ :not([hidden])": {
+                                  marginTop: "0.125rem",
+                                  marginBottom: "0px",
+                                },
+                              }}>
                                 <p className="font-medium text-foreground dark:text-zinc-200">
                                   {details[order.id]?.shippingDetails.name}
                                 </p>
@@ -297,8 +350,15 @@ export default function OrdersPage() {
                                 <p className="text-muted-foreground dark:text-zinc-400">
                                   {details[order.id]?.shippingDetails.country}
                                 </p>
-                              </Column>
-                              <Column className="space-y-0.5">
+                              </Box>
+                              <Box sx={{
+                                display: "flex",
+                                flexDirection: "column",
+                                "& > :not([hidden]) ~ :not([hidden])": {
+                                  marginTop: "0.125rem",
+                                  marginBottom: "0px",
+                                },
+                              }}>
                                 <p className="text-muted-foreground dark:text-zinc-400">
                                   Email:{" "}
                                   {details[order.id]?.shippingDetails.email}
@@ -357,7 +417,7 @@ export default function OrdersPage() {
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
-                              </Column>
+                              </Box>
                             </Box>
                           </Box>
 
@@ -382,7 +442,7 @@ export default function OrdersPage() {
                                         className="rounded-md object-cover border border-border dark:border-zinc-700"
                                       />
                                     )}
-                                    <Column className="flex-grow">
+                                    <Box sx={{ display: "flex", flexGrow: 1, flexDirection: "column" }}>
                                       <p className="font-medium text-sm text-foreground dark:text-zinc-200">
                                         {item.name}
                                       </p>
@@ -390,7 +450,7 @@ export default function OrdersPage() {
                                       <p className="text-xs text-muted-foreground dark:text-zinc-400">
                                         Quantity: {item.quantity}
                                       </p>
-                                    </Column>
+                                    </Box>
                                     <p className="text-sm font-semibold text-foreground dark:text-zinc-200">
                                       ₹{(item.price * item.quantity).toFixed(2)}
                                     </p>
@@ -403,16 +463,16 @@ export default function OrdersPage() {
                               </p>
                             )}
                           </Box>
-                        </Column>
+                        </Box>
                       )}
-                    </Box>
+                    </LayoutSlot>
                   </Card>
                 ))}
-              </Column>
+              </Box>
             </section>
           ))}
-        </Column>
+        </Box>
       )}
-    </Container>
+    </Box>
   );
 }

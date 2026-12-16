@@ -39,8 +39,6 @@ export interface CheckoutQuote extends DeliveryQuote {
   lineTotalsPaise: number[];
 }
 
-export const pinPattern = /^[1-9][0-9]{5}$/;
-
 export function getDeliveryQuote(pin: string, subtotal: number, signal?: AbortSignal) {
   return apiClient<DeliveryQuote>("/delivery/quote", { params: { pin, subtotal }, signal });
 }

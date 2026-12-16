@@ -1,4 +1,5 @@
 
+import Box from "@mui/material/Box";
 import { Moon, Sun, Monitor } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,15 @@ export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
 
   return (
-    <div role="group" aria-label="Appearance" className="grid grid-cols-3 gap-1 rounded-xl border bg-muted/40 p-1">
+    <Box role="group" aria-label="Appearance" sx={{
+      display: "grid",
+      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+      gap: "0.25rem",
+      borderRadius: "0.75rem",
+      borderWidth: "1px",
+      backgroundColor: "hsl(var(--muted) / 0.4)",
+      padding: "0.25rem",
+    }}>
       {choices.map(({ value, label, icon: Icon }) => (
         <button key={value} type="button" aria-pressed={(theme || "system") === value}
           onClick={() => setTheme(value)}
@@ -24,6 +33,6 @@ export function ThemeToggle() {
           <Icon className="h-4 w-4" aria-hidden="true" />{label}
         </button>
       ))}
-    </div>
+    </Box>
   );
 }

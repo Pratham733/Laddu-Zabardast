@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { layoutMedia } from "@/constants/layout";
 import type { Product } from "@/types";
 import { ProductCard } from "@/components/product-card";
 import { motion } from "framer-motion";
@@ -74,7 +76,15 @@ export function ProductShowcase({ id, title, products }: ProductShowcaseProps) {
 
   return (
     <section id={id} className="py-12 md:py-16 lg:py-20 overflow-hidden">
-      <div className="container px-4 md:px-6">
+      <Box sx={{
+        width: "100%",
+        [layoutMedia.sm]: { maxWidth: "640px" },
+        [layoutMedia.md]: { maxWidth: "768px", paddingLeft: "1.5rem", paddingRight: "1.5rem" },
+        [layoutMedia.lg]: { maxWidth: "1024px" },
+        [layoutMedia.xl]: { maxWidth: "1280px" },
+        [layoutMedia.xxl]: { maxWidth: "1536px" },
+        px: "1rem",
+      }}>
         <motion.h2
           className="text-3xl md:text-4xl font-bold text-center mb-8 md:mb-12 text-gradient"
           initial={{ opacity: 0, y: -20 }}
@@ -86,14 +96,22 @@ export function ProductShowcase({ id, title, products }: ProductShowcaseProps) {
         </motion.h2>
 
         {/* Filter and Sort Controls */}
-        <motion.div
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10"
+        <Box
+          component={motion.div} sx={{
+          marginBottom: "2.5rem",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "1rem",
+          [layoutMedia.sm]: { flexDirection: "row" },
+        }}
           initial={{ opacity: 0, y: -10 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
         >
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "0.5rem" }}>
             {allCategories.map((category) => (
               <Button
                 key={category}
@@ -123,12 +141,19 @@ export function ProductShowcase({ id, title, products }: ProductShowcaseProps) {
                 <SelectItem value="price-desc">Price (High to Low)</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </motion.div>
+          </Box>
+        </Box>
 
         {/* Product Grid */}
-        <motion.div
-          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 md:gap-8"
+        <Box
+          component={motion.div} sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+          gap: "1.5rem",
+          [layoutMedia.sm]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+          [layoutMedia.md]: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "2rem" },
+          [layoutMedia.lg]: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+        }}
           variants={containerVariants}
           initial="hidden"
           whileInView="show"
@@ -136,20 +161,20 @@ export function ProductShowcase({ id, title, products }: ProductShowcaseProps) {
         >
           {sortedProducts.length > 0 ? (
             sortedProducts.map((product) => (
-              <motion.div
+              <Box component={motion.div}
                 key={product.id || product.key || product.id}
                 variants={itemVariants}
               >
                 <ProductCard product={product} />
-              </motion.div>
+              </Box>
             ))
           ) : (
             <p className="text-center text-muted-foreground col-span-full">
               No products found for this category.
             </p>
           )}
-        </motion.div>
-      </div>
+        </Box>
+      </Box>
     </section>
   );
 }

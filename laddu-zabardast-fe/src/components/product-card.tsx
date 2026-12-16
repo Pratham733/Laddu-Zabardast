@@ -1,5 +1,6 @@
 // src/components/product-card.tsx
 
+import Box from "@mui/material/Box";
 import Image from "next/image";
 import { useState, useMemo, useCallback } from "react";
 import type { Product } from "@/models";
@@ -71,11 +72,30 @@ export function ProductCard({ product }: ProductCardProps) {
     <article className="h-full min-w-0" data-product-card>
       <Card className="overflow-hidden rounded-xl shadow-sm transition-shadow hover:shadow-md flex flex-col h-full border border-border">
         <CardHeader className="relative space-y-0 bg-muted/30 p-0">
-          <div className="w-full aspect-[4/3] flex items-center justify-center overflow-hidden bg-white relative">
+          <Box sx={{
+            position: "relative",
+            display: "flex",
+            aspectRatio: "4/3",
+            width: "100%",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+            backgroundColor: "rgb(255 255 255)",
+          }}>
             {!imgLoaded && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-muted animate-pulse z-10">
+              <Box sx={{
+                pointerEvents: "none",
+                position: "absolute",
+                inset: "0px",
+                zIndex: 10,
+                display: "flex",
+                animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "hsl(var(--muted))",
+              }}>
                 <span className="h-6 w-6 rounded-full bg-primary/15" />
-              </div>
+              </Box>
             )}
             {product.id ? (
               <Link
@@ -88,7 +108,7 @@ export function ProductCard({ product }: ProductCardProps) {
             ) : (
               productImage
             )}
-          </div>
+          </Box>
           <Button
             type="button"
             variant="outline"

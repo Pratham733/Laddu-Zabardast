@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { cn } from "@/lib/utils";
 import React, { useEffect, useState } from "react";
 
@@ -108,7 +109,20 @@ export const Meteors = ({
           )}
           onAnimationEnd={() => handleAnimationEnd(idx)}
         >
-          <div className="pointer-events-none absolute top-1/2 -z-10 h-px w-[50px] -translate-y-1/2 bg-gradient-to-r from-zinc-500 to-transparent" />
+          <Box sx={{
+            pointerEvents: "none",
+            position: "absolute",
+            top: "50%",
+            zIndex: -10,
+            height: "1px",
+            width: "50px",
+            "--tw-translate-y": "-50%",
+            transform: "translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))",
+            backgroundImage: "linear-gradient(to right, var(--tw-gradient-stops))",
+            "--tw-gradient-from": "#71717a var(--tw-gradient-from-position)",
+            "--tw-gradient-stops": "var(--tw-gradient-from), var(--tw-gradient-to)",
+            "--tw-gradient-to": "transparent var(--tw-gradient-to-position)",
+          }} />
         </span>
       ))}
     </>
@@ -117,11 +131,22 @@ export const Meteors = ({
 
 export function MeteorDemo() {
   return (
-    <div className="relative flex h-[500px] w-full flex-col items-center justify-center overflow-hidden rounded-lg border">
+    <Box sx={{
+      position: "relative",
+      display: "flex",
+      height: "500px",
+      width: "100%",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+      borderRadius: "var(--radius)",
+      borderWidth: "1px",
+    }}>
       <Meteors number={30} />
       <span className="pointer-events-none whitespace-pre-wrap bg-gradient-to-b from-black to-gray-300/80 bg-clip-text text-center text-5xl font-semibold leading-none text-transparent dark:from-white dark:to-slate-900/10 px-4 py-2">
         Meteors
       </span>
-    </div>
+    </Box>
   );
 }

@@ -1,13 +1,15 @@
+import Box from "@mui/material/Box";
+import { layoutMedia } from "@/constants/layout";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Minus, Package, Plus, Search, X } from "lucide-react";
+import { Package, Search, X } from "lucide-react";
 import Image from "next/image";
-import { Container } from "@/components/ui/layout";
+
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button-new";
 import { useCart } from "@/hooks";
 import { LADDU_BOX_SIZES, type LadduBoxSize, type Product } from "@/models";
-import { getLadduBoxPack, ladduPiecePriceLabel, ladduPiecesInPaise, LADDU_BOX_VARIETY_LIMIT } from "@/lib/laddu-box-pricing";
+import { getLadduBoxPack, ladduPiecePriceLabel, ladduPiecesInPaise, LADDU_BOX_VARIETIES } from "@/lib/laddu-box-pricing";
 import { getProducts } from "@/routes/products";
 
 type AvailableLaddu = Product & { id: string };
@@ -25,7 +27,7 @@ export default function BuildABoxPage() {
   const { addBox, isInitialised } = useCart();
   const [size, setSize] = useState<LadduBoxSize>();
   const [search, setSearch] = useState("");
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [selected, setSelected] = useState<string[]>([]);
   const [laddus, setLaddus] = useState<AvailableLaddu[]>([]);
   const [loading, setLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(false);
@@ -55,37 +57,27 @@ export default function BuildABoxPage() {
     const keywords = searchTerms([laddu.name, laddu.description, laddu.key, "laddu laddoo"].join(" ")).join(" ");
     return query.every((term) => keywords.includes(term));
   });
-  const count = Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0);
-  const types = Object.keys(quantities).length;
-  const maxTypes = size ? LADDU_BOX_VARIETY_LIMIT[size] : 0;
+  const requiredVarieties = size ? LADDU_BOX_VARIETIES[size] : 0;
+  const piecesPerVariety = requiredVarieties && size ? size / requiredVarieties : 0;
   const total = pricedLaddus.reduce((sum, { laddu, pack }) =>
-    sum + ladduPiecesInPaise(pack, quantities[laddu.id] ?? 0), 0
+    selected.includes(laddu.id) ? sum + ladduPiecesInPaise(pack, piecesPerVariety) : sum, 0
   ) / 100;
 
-  const changeQuantity = (productId: string, change: number) => {
-    if (!size) return;
+  function toggleVariety(productId: string) {
     setSaveError("");
-    setQuantities((current) => {
-      const total = Object.values(current).reduce((sum, quantity) => sum + quantity, 0);
-      const previous = current[productId] ?? 0;
-      const next = previous + change;
-      if (next < 0 || total + change > size || (!previous && Object.keys(current).length >= maxTypes)) return current;
-      const updated = { ...current };
-      if (next === 0) delete updated[productId];
-      else updated[productId] = next;
-      return updated;
-    });
-  };
+    setSelected(current => current.includes(productId)
+      ? current.filter(id => id !== productId)
+      : current.length < requiredVarieties ? [...current, productId] : current);
+  }
 
   const addToCart = async () => {
-    if (!size || count !== size || types > maxTypes || saving) return;
+    if (!size || selected.length !== requiredVarieties || saving) return;
     setSaving(true);
     setSaveError("");
     try {
       await addBox({
         size,
-        items: laddus.filter((laddu) => quantities[laddu.id] > 0)
-          .map((laddu) => ({ productId: laddu.id, quantity: quantities[laddu.id] })),
+        items: selected.map(productId => ({ productId, quantity: piecesPerVariety })),
       });
       navigate("/cart");
     } catch (error) {
@@ -96,11 +88,18 @@ export default function BuildABoxPage() {
   };
 
   return (
-    <Container className="max-w-3xl px-4 py-5 sm:px-6 sm:py-12">
+    <Box sx={{
+      width: "100%",
+      mx: "auto",
+      maxWidth: "48rem",
+      px: "1rem",
+      py: "1.25rem",
+      [layoutMedia.sm]: { paddingLeft: "1.5rem", paddingRight: "1.5rem", paddingTop: "3rem", paddingBottom: "3rem" },
+    }}>
       <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Build your laddu box</h1>
       <fieldset className="mt-6" disabled={saving}>
         <legend className="mb-3 text-base font-semibold">Choose a box size</legend>
-        <div className="grid grid-cols-2 gap-3">
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.75rem" }}>
           {LADDU_BOX_SIZES.map((capacity) => (
             <label key={capacity} className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border bg-card p-3 text-sm has-[:checked]:border-primary sm:gap-3 sm:p-4 sm:text-base">
               <input
@@ -110,7 +109,7 @@ export default function BuildABoxPage() {
                 checked={capacity === size}
                 onChange={() => {
                   setSize(capacity);
-                  setQuantities({});
+                  setSelected([]);
                   setSaveError("");
                 }}
               />
@@ -118,20 +117,29 @@ export default function BuildABoxPage() {
               <span>Box of {capacity}</span>
             </label>
           ))}
-        </div>
+        </Box>
       </fieldset>
 
       {size && (
         <section aria-labelledby="choose-laddus" className="mt-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-3">
+          <Box sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            gap: "0.5rem",
+            borderBottomWidth: "1px",
+            paddingBottom: "0.75rem",
+          }}>
             <h2 id="choose-laddus" className="text-xl font-semibold">Choose your laddus</h2>
-            <p aria-live="polite" className="text-sm font-medium tabular-nums">{count} of {size} selected · {types} of {maxTypes} types</p>
-          </div>
+            <p aria-live="polite" className="text-sm font-medium tabular-nums">{selected.length} of {requiredVarieties} varieties selected</p>
+          </Box>
           {loading && <p role="status" className="py-4">Loading laddus…</p>}
+          <p className="mt-3 text-sm text-muted-foreground">Choose {requiredVarieties} different varieties. Each adds {piecesPerVariety} pieces.</p>
           {catalogError && <p role="alert" className="py-4 text-destructive">Could not load laddus. Refresh to try again.</p>}
           {!loading && !catalogError && laddus.length === 0 && <p className="py-4">No boxed laddus are available right now.</p>}
           {!loading && laddus.length > 0 && (
-            <div className="relative my-3">
+            <Box sx={{ position: "relative", marginTop: "0.75rem", marginBottom: "0.75rem" }}>
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
@@ -151,7 +159,7 @@ export default function BuildABoxPage() {
                   <X aria-hidden="true" className="h-4 w-4" />
                 </button>
               )}
-            </div>
+            </Box>
           )}
           {laddus.length > 0 && matchingLaddus.length === 0 && (
             <p role="status" className="py-4 text-muted-foreground">No available laddus match your search.</p>
@@ -162,33 +170,39 @@ export default function BuildABoxPage() {
                 {laddu.imageUrl && (
                   <Image src={laddu.imageUrl} alt="" width={52} height={52} className="h-12 w-12 shrink-0 rounded-md object-cover" />
                 )}
-                <div className="min-w-0 flex-1">
+                <Box sx={{ minWidth: "0px", flex: "1 1 0%" }}>
                   <p className="break-words font-medium">{laddu.name}</p>
                   <p className="text-sm text-muted-foreground">{ladduPiecePriceLabel(pack)}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`Remove one ${laddu.name}`}
-                    disabled={saving || !quantities[laddu.id]} onClick={() => changeQuantity(laddu.id, -1)}>
-                    <Minus aria-hidden="true" className="h-4 w-4" />
+                </Box>
+                <Box sx={{ display: "flex", flexShrink: 0, alignItems: "center", gap: "0.5rem" }}>
+                  <Button type="button" variant={selected.includes(laddu.id) ? "default" : "outline"}
+                    aria-label={`Select ${laddu.name}`} aria-pressed={selected.includes(laddu.id)}
+                    disabled={saving || (!selected.includes(laddu.id) && selected.length >= requiredVarieties)}
+                    onClick={() => toggleVariety(laddu.id)}>
+                    {selected.includes(laddu.id) ? `${piecesPerVariety} selected` : "Select"}
                   </Button>
-                  <span className="min-w-5 text-center tabular-nums">{quantities[laddu.id] ?? 0}</span>
-                  <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label={`Add one ${laddu.name}`}
-                    disabled={saving || count >= size || (!quantities[laddu.id] && types >= maxTypes)} onClick={() => changeQuantity(laddu.id, 1)}>
-                    <Plus aria-hidden="true" className="h-4 w-4" />
-                  </Button>
-                </div>
+                </Box>
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <Box sx={{
+            marginTop: "1rem",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            borderTopWidth: "1px",
+            paddingTop: "1rem",
+          }}>
             <p className="font-semibold tabular-nums">Box total ₹{total.toFixed(2)}</p>
-            <Button type="button" disabled={!isInitialised || saving || count !== size} onClick={addToCart}>
+            <Button type="button" disabled={!isInitialised || saving || selected.length !== requiredVarieties} onClick={addToCart}>
               {saving ? "Adding box…" : "Add box to cart"}
             </Button>
-          </div>
+          </Box>
           {saveError && <p role="alert" className="mt-3 text-sm text-destructive">{saveError}</p>}
         </section>
       )}
-    </Container>
+    </Box>
   );
 }

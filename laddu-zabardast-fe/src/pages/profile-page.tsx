@@ -1,7 +1,12 @@
+import { PinStateInput } from "@/components/pin-state-input";
+import { stateForAddress } from "@/lib/pin-state";
+import Box from "@mui/material/Box";
+import { LayoutSlot } from "@/components/ui/layout";
+import { layoutMedia, storefrontContainer } from "@/constants/layout";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Link, useSearchParams } from "react-router-dom";
 import { type ChangeEvent } from "react";
-import { Container, Column, Row, Box } from "@/components/ui/layout";
+
 import { useAuth, toast } from "@/hooks";
 import type { Address, AppUser } from "@/types";
 import { useState, useEffect } from "react";
@@ -165,33 +170,61 @@ export default function ProfilePage() {
 
   if (!isClient || authLoading) {
     return (
-      <Container className="px-4 py-8 md:px-6 md:py-12">
+      <Box sx={[storefrontContainer, {
+        [layoutMedia.md]: {
+          px: "1.5rem",
+          py: "3rem",
+        },
+        px: "1rem",
+        py: "2rem",
+      }]}>
         <h1 className="text-3xl font-bold mb-6 text-gradient text-center">
           Loading Profile...
         </h1>
-        <Row className="justify-center">
+        <Box sx={{ display: "flex", flexDirection: "row", justifyContent: "center" }}>
           <Card className="w-full max-w-3xl animate-pulse">
             <CardHeader className="items-center text-center border-b pb-6">
-              <Box className="relative group mb-4 w-32 h-32 rounded-full bg-muted"></Box>
-              <Box className="h-7 w-48 bg-muted rounded mb-2"></Box>
-              <Box className="h-5 w-64 bg-muted rounded"></Box>
+              <LayoutSlot utilityClasses="group" sx={{
+                position: "relative",
+                marginBottom: "1rem",
+                height: "8rem",
+                width: "8rem",
+                borderRadius: "9999px",
+                backgroundColor: "hsl(var(--muted))",
+              }}></LayoutSlot>
+              <Box sx={{
+                marginBottom: "0.5rem",
+                height: "1.75rem",
+                width: "12rem",
+                borderRadius: "0.25rem",
+                backgroundColor: "hsl(var(--muted))",
+              }}></Box>
+              <Box sx={{ height: "1.25rem", width: "16rem", borderRadius: "0.25rem", backgroundColor: "hsl(var(--muted))" }}></Box>
             </CardHeader>
             <CardContent className="p-6 space-y-6">
-              <Box className="h-10 w-full bg-muted rounded"></Box>
-              <Box className="h-10 w-full bg-muted rounded"></Box>
-              <Box className="h-10 w-full bg-muted rounded"></Box>
+              <Box sx={{ height: "2.5rem", width: "100%", borderRadius: "0.25rem", backgroundColor: "hsl(var(--muted))" }}></Box>
+              <Box sx={{ height: "2.5rem", width: "100%", borderRadius: "0.25rem", backgroundColor: "hsl(var(--muted))" }}></Box>
+              <Box sx={{ height: "2.5rem", width: "100%", borderRadius: "0.25rem", backgroundColor: "hsl(var(--muted))" }}></Box>
             </CardContent>
           </Card>
-        </Row>
-      </Container>
+        </Box>
+      </Box>
     );
   }
 
   if (!user) {
     return (
-      <Container className="px-4 py-8 md:px-6 md:py-12 text-center">
+      <Box sx={[storefrontContainer, {
+        [layoutMedia.md]: {
+          px: "1.5rem",
+          py: "3rem",
+        },
+        px: "1rem",
+        py: "2rem",
+        textAlign: "center",
+      }]}>
         <p>Redirecting to login...</p>
-      </Container>
+      </Box>
     );
   }
 
@@ -202,8 +235,22 @@ export default function ProfilePage() {
     "min-h-12 min-w-0 flex-col gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-400 data-[state=active]:to-yellow-200 data-[state=active]:text-orange-900 dark:data-[state=active]:from-orange-500 dark:data-[state=active]:to-yellow-400 dark:data-[state=active]:text-zinc-900";
 
   return (
-    <Container className="px-4 py-8 md:px-6 md:py-12">
-      <Row className="flex-col md:flex-row items-center justify-between mb-8">
+    <Box sx={[storefrontContainer, {
+      [layoutMedia.md]: {
+        px: "1.5rem",
+        py: "3rem",
+      },
+      px: "1rem",
+      py: "2rem",
+    }]}>
+      <Box sx={{
+        marginBottom: "2rem",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "space-between",
+        [layoutMedia.md]: { flexDirection: "row" },
+      }}>
         <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-orange-500 via-yellow-400 to-orange-300 bg-clip-text text-transparent flex items-center gap-2 animate-fade-in-down drop-shadow-lg">
           <Icon
             icon="User"
@@ -211,7 +258,14 @@ export default function ProfilePage() {
           />{" "}
           Profile
         </h1>
-        <Row className="items-center gap-2 mt-4 md:mt-0">
+        <Box sx={{
+          marginTop: "1rem",
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: "0.5rem",
+          [layoutMedia.md]: { marginTop: "0px" },
+        }}>
           <Button
             variant="outlined"
             onClick={() => router.push("/orders")}
@@ -227,8 +281,8 @@ export default function ProfilePage() {
           >
             <Icon icon="LogOut" className="mr-2 h-4 w-4" /> Logout
           </Button>
-        </Row>
-      </Row>
+        </Box>
+      </Box>
       <Tabs defaultValue={params.get("tab") === "security" ? "security" : "profile"} className="w-full animate-fade-in">
         <TabsList aria-label="Profile sections" className="mb-6 grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-orange-200 bg-orange-50/80 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
           <TabsTrigger
@@ -275,7 +329,12 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent className="p-8 dark:bg-zinc-900">
               <form onSubmit={handleSaveProfile}>
-                <Box className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Box sx={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+                  gap: "1.5rem",
+                  [layoutMedia.md]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+                }}>
                   <Box>
                     <Label htmlFor="profile-firstName" className="text-orange-700 font-semibold">
                       First Name
@@ -284,7 +343,23 @@ export default function ProfilePage() {
                       <Input id="profile-firstName" className="mt-1" required disabled={isSavingProfile}
                         value={profileDraft.firstName} onChange={(event) => setProfileDraft({ ...profileDraft, firstName: event.target.value })} />
                     ) : (
-                    <Box className="bg-orange-50 border rounded px-3 py-2 mt-1 text-orange-900 shadow-sm dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
+                    <Box sx={{
+                      marginTop: "0.25rem",
+                      borderRadius: "0.25rem",
+                      borderWidth: "1px",
+                      backgroundColor: "rgb(255 247 237)",
+                      px: "0.75rem",
+                      py: "0.5rem",
+                      color: "rgb(124 45 18)",
+                      "--tw-shadow": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+                      "--tw-shadow-colored": "0 1px 2px 0 var(--tw-shadow-color)",
+                      boxShadow: "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+                      "&:is(.dark *)": {
+                        borderColor: "rgb(63 63 70)",
+                        backgroundColor: "rgb(39 39 42)",
+                        color: "rgb(244 244 245)",
+                      },
+                    }}>
                       {user?.firstName ?? "—"}
                     </Box>
                     )}
@@ -297,14 +372,49 @@ export default function ProfilePage() {
                       <Input id="profile-lastName" className="mt-1" required disabled={isSavingProfile}
                         value={profileDraft.lastName} onChange={(event) => setProfileDraft({ ...profileDraft, lastName: event.target.value })} />
                     ) : (
-                    <Box className="bg-orange-50 border rounded px-3 py-2 mt-1 text-orange-900 shadow-sm dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
+                    <Box sx={{
+                      marginTop: "0.25rem",
+                      borderRadius: "0.25rem",
+                      borderWidth: "1px",
+                      backgroundColor: "rgb(255 247 237)",
+                      px: "0.75rem",
+                      py: "0.5rem",
+                      color: "rgb(124 45 18)",
+                      "--tw-shadow": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+                      "--tw-shadow-colored": "0 1px 2px 0 var(--tw-shadow-color)",
+                      boxShadow: "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+                      "&:is(.dark *)": {
+                        borderColor: "rgb(63 63 70)",
+                        backgroundColor: "rgb(39 39 42)",
+                        color: "rgb(244 244 245)",
+                      },
+                    }}>
                       {user?.lastName ?? "—"}
                     </Box>
                     )}
                   </Box>
                   <Box>
                     <Label className="text-orange-700 font-semibold">Email</Label>
-                    <Box className="bg-orange-50 border rounded px-3 py-2 mt-1 text-orange-900 shadow-sm flex items-center gap-2 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
+                    <Box sx={{
+                      marginTop: "0.25rem",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.5rem",
+                      borderRadius: "0.25rem",
+                      borderWidth: "1px",
+                      backgroundColor: "rgb(255 247 237)",
+                      px: "0.75rem",
+                      py: "0.5rem",
+                      color: "rgb(124 45 18)",
+                      "--tw-shadow": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+                      "--tw-shadow-colored": "0 1px 2px 0 var(--tw-shadow-color)",
+                      boxShadow: "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+                      "&:is(.dark *)": {
+                        borderColor: "rgb(63 63 70)",
+                        backgroundColor: "rgb(39 39 42)",
+                        color: "rgb(244 244 245)",
+                      },
+                    }}>
                       {user?.email || "-"}
                       <Button
                         variant="text"
@@ -325,13 +435,29 @@ export default function ProfilePage() {
                       <Input id="profile-phone" type="tel" className="mt-1" disabled={isSavingProfile}
                         value={profileDraft.phone} onChange={(event) => setProfileDraft({ ...profileDraft, phone: event.target.value })} />
                     ) : (
-                      <Box className="bg-orange-50 border rounded px-3 py-2 mt-1 text-orange-900 shadow-sm dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100">
+                      <Box sx={{
+                        marginTop: "0.25rem",
+                        borderRadius: "0.25rem",
+                        borderWidth: "1px",
+                        backgroundColor: "rgb(255 247 237)",
+                        px: "0.75rem",
+                        py: "0.5rem",
+                        color: "rgb(124 45 18)",
+                        "--tw-shadow": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+                        "--tw-shadow-colored": "0 1px 2px 0 var(--tw-shadow-color)",
+                        boxShadow: "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+                        "&:is(.dark *)": {
+                          borderColor: "rgb(63 63 70)",
+                          backgroundColor: "rgb(39 39 42)",
+                          color: "rgb(244 244 245)",
+                        },
+                      }}>
                         {user.phone || "—"}
                       </Box>
                     )}
                   </Box>
                 </Box>
-                <Row className="mt-4 justify-end gap-2">
+                <Box sx={{ marginTop: "1rem", display: "flex", flexDirection: "row", justifyContent: "flex-end", gap: "0.5rem" }}>
                   {profileDraft ? (
                     <>
                       <Button type="button" variant="outlined" disabled={isSavingProfile} onClick={() => setProfileDraft(undefined)}>Cancel</Button>
@@ -342,16 +468,23 @@ export default function ProfilePage() {
                       firstName: user.firstName, lastName: user.lastName, phone: user.phone ?? "",
                     })}>Edit profile</Button>
                   )}
-                </Row>
+                </Box>
               </form>
               {user.createdAt && (
-                <Row className="items-center gap-2 justify-center mt-8">
+                <Box sx={{
+                  marginTop: "2rem",
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.5rem",
+                }}>
                   <Icon icon="Calendar" className="h-4 w-4 text-orange-400" />
                   <span className="text-xs text-orange-500">
                     Joined:{" "}
                     {new Date(user.createdAt).toLocaleDateString()}
                   </span>
-                </Row>
+                </Box>
               )}
             </CardContent>
           </Card>
@@ -360,11 +493,19 @@ export default function ProfilePage() {
           <AddressManager user={user} token={token} setUser={setUser} />
         </TabsContent>
         <TabsContent value="security">
-          <div className="mx-auto mb-4 max-w-md rounded-xl border bg-card p-4">
+          <Box sx={{
+            mx: "auto",
+            marginBottom: "1rem",
+            maxWidth: "28rem",
+            borderRadius: "0.75rem",
+            borderWidth: "1px",
+            backgroundColor: "hsl(var(--card))",
+            padding: "1rem",
+          }}>
             <h2 className="mb-3 font-semibold">Sign-in methods</h2>
             <GoogleSignIn from="profile" returnTo="/profile?tab=security" connected={user.googleConnected} />
             {user.passwordLogin === false && <p className="mt-2 text-sm text-muted-foreground">This account signs in with Google.</p>}
-          </div>
+          </Box>
           {user.passwordLogin !== false && <PasswordManager />}
         </TabsContent>
       </Tabs>
@@ -375,7 +516,7 @@ export default function ProfilePage() {
           Request account deletion
         </Link>
       </section>
-    </Container>
+    </Box>
   );
 }
 
@@ -390,24 +531,27 @@ function AddressManager({
     city: "",
     state: "",
     postalCode: "",
-    country: "",
+    country: "India",
     isDefault: false,
   });
   const [loading, setLoading] = useState(false);
 
-  const handleEdit = (address: Address) => setForm(address);
+  const handleEdit = (address: Address) => setForm({ ...address, state: stateForAddress(address.postalCode, address.state) });
   const handleCancel = () => {
     setForm({
       street: "",
       city: "",
       state: "",
       postalCode: "",
-      country: "",
+      country: "India",
       isDefault: false,
     });
   };
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm(current => name === "postalCode"
+      ? { ...current, postalCode: value, state: stateForAddress(value) }
+      : { ...current, [name]: value });
   };
   const handleSave = async () => {
     const result = addressSchema.safeParse(form);
@@ -443,7 +587,7 @@ function AddressManager({
     }
   };
   return (
-    <Column className="gap-4">
+    <Box sx={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <h2 className="text-lg font-bold text-orange-700">Your Addresses</h2>
       {addresses.length === 0 && <p className="text-sm text-muted-foreground">No saved addresses yet.</p>}
       {addresses.length > 0 && (
@@ -452,14 +596,27 @@ function AddressManager({
             <li key={addr.id ?? [addr.street, addr.city, addr.postalCode].join(",")}>
               <Card>
                 <CardContent className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-4">
-                  <Box className="min-w-0 space-y-1">
-                    <Box className="break-words font-semibold">
+                  <Box sx={{
+                    minWidth: "0px",
+                    "& > :not([hidden]) ~ :not([hidden])": {
+                      marginTop: "0.25rem",
+                      marginBottom: "0px",
+                    },
+                  }}>
+                    <Box sx={{ overflowWrap: "break-word", fontWeight: 600 }}>
                       {addr.street}, {addr.city}, {addr.state}, {addr.country} -{" "}
                       {addr.postalCode}
                     </Box>
                     {addr.isDefault && <Badge variant="default">Default</Badge>}
                   </Box>
-                  <Row className="shrink-0 flex-wrap items-center gap-2">
+                  <Box sx={{
+                    display: "flex",
+                    flexShrink: 0,
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "0.5rem",
+                  }}>
                     <Button
                       size="small"
                       variant="outlined"
@@ -477,18 +634,30 @@ function AddressManager({
                     >
                       Delete
                     </Button>
-                  </Row>
+                  </Box>
                 </CardContent>
               </Card>
             </li>
           ))}
         </ul>
       )}
-      <Box className="space-y-4 border-t pt-4">
+      <Box sx={{
+        "& > :not([hidden]) ~ :not([hidden])": {
+          marginTop: "1rem",
+          marginBottom: "0px",
+        },
+        borderTopWidth: "1px",
+        paddingTop: "1rem",
+      }}>
         <h3 className="font-semibold">
           {!form.id ? "Add New Address" : "Edit Address"}
         </h3>
-        <Box className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Box sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+          gap: "0.75rem",
+          [layoutMedia.md]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+        }}>
           <Input
             className="md:col-span-2"
             name="street"
@@ -502,18 +671,10 @@ function AddressManager({
             value={form.city}
             onChange={handleChange}
           />
-          <Input
-            name="state"
-            placeholder="State"
-            value={form.state}
-            onChange={handleChange}
-          />
-          <Input
-            name="postalCode"
-            placeholder="Postal Code"
-            value={form.postalCode}
-            onChange={handleChange}
-          />
+          <Input name="postalCode" placeholder="PIN code" aria-label="PIN code"
+            value={form.postalCode} inputMode="numeric" maxLength={6} onChange={handleChange} />
+          <PinStateInput name="state" aria-label="State" value={form.state} pin={form.postalCode}
+            onChange={state => setForm(current => ({ ...current, state }))} />
           <Input
             name="country"
             placeholder="Country"
@@ -526,7 +687,7 @@ function AddressManager({
             onChange={(event) => setForm({ ...form, isDefault: event.target.checked })} />
           Default address
         </Label>
-        <Row className="flex-wrap items-center gap-2">
+        <Box sx={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
           <Button variant="contained" onClick={handleSave} disabled={loading}>
             {!form.id ? "Add Address" : "Save Changes"}
           </Button>
@@ -535,9 +696,9 @@ function AddressManager({
               Cancel
             </Button>
           )}
-        </Row>
+        </Box>
       </Box>
-    </Column>
+    </Box>
   );
 }
 
@@ -623,13 +784,34 @@ function PasswordManager() {
     isValid ? "text-green-500" : "text-muted-foreground";
 
   return (
-    <Column className="space-y-6 max-w-md mx-auto">
-      <Box className="border rounded-lg p-6 bg-card">
+    <Box sx={{
+      mx: "auto",
+      display: "flex",
+      maxWidth: "28rem",
+      flexDirection: "column",
+      "& > :not([hidden]) ~ :not([hidden])": {
+        marginTop: "1.5rem",
+        marginBottom: "0px",
+      },
+    }}>
+      <Box sx={{
+        borderRadius: "var(--radius)",
+        borderWidth: "1px",
+        backgroundColor: "hsl(var(--card))",
+        padding: "1.5rem",
+      }}>
         <h2 className="text-xl font-semibold text-gradient mb-4">
           Change Password
         </h2>
 
-        <Column className="space-y-4">
+        <Box sx={{
+          display: "flex",
+          flexDirection: "column",
+          "& > :not([hidden]) ~ :not([hidden])": {
+            marginTop: "1rem",
+            marginBottom: "0px",
+          },
+        }}>
           <Box>
             <label className="text-sm font-medium mb-1 block">
               Current Password
@@ -679,7 +861,12 @@ function PasswordManager() {
               )}
           </Box>
 
-          <Box className="bg-muted/50 rounded-lg p-4 mt-4">
+          <Box sx={{
+            marginTop: "1rem",
+            borderRadius: "var(--radius)",
+            backgroundColor: "hsl(var(--muted) / 0.5)",
+            padding: "1rem",
+          }}>
             <h3 className="text-sm font-medium mb-2">Password Requirements:</h3>
             <ul className="space-y-2 text-sm">
               <li className={strengthColor(passwordStrength.length)}>
@@ -715,9 +902,9 @@ function PasswordManager() {
               "Update Password"
             )}
           </Button>
-        </Column>
+        </Box>
       </Box>
-    </Column>
+    </Box>
   );
 }
 

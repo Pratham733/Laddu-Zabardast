@@ -37,17 +37,19 @@ public class InvoiceDownloadsPlugin extends Plugin {
     @PermissionCallback
     private void storagePermission(PluginCall call) {
         if (getPermissionState("downloads") == PermissionState.GRANTED) writeDownload(call);
-        else call.reject("Allow storage access to save the invoice to Downloads.");
+        else call.reject("Allow storage access to save the file to Downloads.");
     }
 
     private void writeDownload(PluginCall call) {
         String name = call.getString("name", "");
         String data = call.getString("data", "");
-        if (!name.matches("[a-zA-Z0-9-]{1,100}\\.(pdf|zip)") || data.isEmpty()) {
-            call.reject("Invalid invoice download.");
+        if (!name.matches("[a-zA-Z0-9-]{1,100}\\.(pdf|zip|xlsx)") || data.isEmpty()) {
+            call.reject("Invalid download.");
             return;
         }
-        String type = name.endsWith(".pdf") ? "application/pdf" : "application/zip";
+        String type = name.endsWith(".xlsx")
+                ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                : name.endsWith(".pdf") ? "application/pdf" : "application/zip";
         try {
             byte[] bytes = Base64.decode(data, Base64.DEFAULT);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveScoped(name, type, bytes);

@@ -1,5 +1,6 @@
 "use client"
 
+import { LayoutSlot } from "@/components/ui/layout";
 import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
@@ -49,8 +50,8 @@ const AlertDialogHeader = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
+  <LayoutSlot
+    utilityClasses={cn(
       "flex flex-col space-y-2 text-center sm:text-left",
       className
     )}
@@ -63,8 +64,8 @@ const AlertDialogFooter = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
+  <LayoutSlot
+    utilityClasses={cn(
       "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
       className
     )}

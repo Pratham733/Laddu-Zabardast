@@ -1,3 +1,5 @@
+import Box from "@mui/material/Box";
+import { layoutMedia } from "@/constants/layout";
 import { StoreContactLinks } from "./store-contact";
 import Link from "next/link";
 
@@ -22,7 +24,28 @@ export function Footer() {
   return (
     // Apply solid background color and adjust text color
     <footer className="border-t bg-orange-600 text-primary-foreground">
-      <div className="container flex flex-col items-center justify-center gap-4 py-8 text-sm md:flex-row md:justify-between px-4 md:px-6">
+      <Box sx={{
+        width: "100%",
+        [layoutMedia.sm]: { maxWidth: "640px" },
+        [layoutMedia.md]: {
+          maxWidth: "768px",
+          flexDirection: "row",
+          justifyContent: "space-between",
+          px: "1.5rem",
+        },
+        [layoutMedia.lg]: { maxWidth: "1024px" },
+        [layoutMedia.xl]: { maxWidth: "1280px" },
+        [layoutMedia.xxl]: { maxWidth: "1536px" },
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "1rem",
+        py: "2rem",
+        px: "1rem",
+        fontSize: "0.875rem",
+        lineHeight: "1.25rem",
+      }}>
         {/* Use text-primary-foreground for better contrast on gradient */}
         <p className="text-center md:text-left text-primary-foreground/90">
           &copy; {currentYear} LADDU ZABARDAST. All rights reserved.
@@ -64,7 +87,7 @@ export function Footer() {
             Terms of Service
           </Link>
         </nav>
-      </div>
+      </Box>
     </footer>
   );
 }

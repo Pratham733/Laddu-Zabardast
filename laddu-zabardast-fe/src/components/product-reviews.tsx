@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button-new";
 import { Textarea } from "@/components/ui/textarea";
@@ -145,18 +146,24 @@ export function ProductReviews({ productId, reviews }: {
 
   return (
     <section className="mt-10 border-t pt-6" aria-labelledby="product-reviews">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
         <h2 id="product-reviews" ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold">Customer reviews</h2>
         {user && items && !editor && !ownReview && (
           <Button type="button" variant="outline" className={reviewAction} onClick={() => openEditor()}>Write a review</Button>
         )}
-      </div>
+      </Box>
       <p role="status" className={status ? "mt-2 text-sm font-medium" : "sr-only"}>{status}</p>
       {loadError ? (
-        <div className="mt-3 space-y-2">
+        <Box sx={{
+          marginTop: "0.75rem",
+          "& > :not([hidden]) ~ :not([hidden])": {
+            marginTop: "0.5rem",
+            marginBottom: "0px",
+          },
+        }}>
           <p role="alert" className="text-sm text-destructive">Could not load reviews.</p>
           <Button type="button" variant="outline" className={reviewAction} onClick={reload}>Retry reviews</Button>
-        </div>
+        </Box>
       ) : !items ? (
         <p role="status" className="mt-3 text-sm text-muted-foreground">Loading reviews…</p>
       ) : items.length === 0 && !editor && (
@@ -167,9 +174,9 @@ export function ProductReviews({ productId, reviews }: {
         <form onSubmit={handleSubmit} className="mt-4 rounded-xl border bg-card p-4" noValidate>
           <h3 ref={editorRef} tabIndex={-1} className="mb-3 scroll-mt-24 font-semibold">{editor.review ? "Edit review" : "Write a review"}</h3>
           <fieldset disabled={saving} className="space-y-3">
-            <div role="group" aria-label="Rating" aria-invalid={ratingError} aria-describedby={ratingError ? "review-rating-error" : undefined}>
+            <Box role="group" aria-label="Rating" aria-invalid={ratingError} aria-describedby={ratingError ? "review-rating-error" : undefined}>
               <span className="mb-1 block text-sm font-medium">Rating</span>
-              <div className="flex flex-wrap gap-1.5">
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
                 {ratings.map(rating => (
                   <Button
                     key={rating}
@@ -187,23 +194,23 @@ export function ProductReviews({ productId, reviews }: {
                     {rating <= form.rating ? "★" : "☆"}
                   </Button>
                 ))}
-              </div>
+              </Box>
               {ratingError && <p id="review-rating-error" className="mt-1 text-sm text-destructive">Choose a star rating.</p>}
-            </div>
-            <div>
+            </Box>
+            <Box>
               <label htmlFor="review-comment" className="mb-1 block text-sm font-medium">Your review</label>
               <Textarea id="review-comment" ref={commentRef} className="min-h-24 rounded-xl" value={form.comment}
                 required aria-invalid={commentError} aria-describedby={commentError ? "review-comment-error" : undefined}
                 onChange={event => setForm(current => ({ ...current, comment: event.target.value }))} />
               {commentError && <p id="review-comment-error" className="mt-1 text-sm text-destructive">Write a few words about your experience.</p>}
-            </div>
+            </Box>
             {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
-            <div className="flex flex-wrap gap-2">
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
               <Button type="submit" className={`${reviewAction} bg-orange-700 text-white hover:bg-orange-800`}>
                 {saving ? "Saving…" : editor.review ? "Save changes" : "Post review"}
               </Button>
               <Button type="button" variant="outline" className={reviewAction} onClick={closeEditor}>Cancel</Button>
-            </div>
+            </Box>
           </fieldset>
         </form>
       )}
@@ -216,23 +223,38 @@ export function ProductReviews({ productId, reviews }: {
             const author = review.userName?.trim() || "Customer";
             return (
               <li key={review.id} className="py-4">
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                  <div className="min-w-0">
+                <Box sx={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  columnGap: "1rem",
+                  rowGap: "0.5rem",
+                }}>
+                  <Box sx={{ minWidth: "0px" }}>
                     <p className="break-words font-semibold">{author}{own && <> <span className="ml-1 text-xs font-normal text-muted-foreground">Your review</span></>}</p>
                     {validRating(review.rating) && (
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
+                      <Box sx={{
+                        marginTop: "0.25rem",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        columnGap: "0.5rem",
+                        fontSize: "0.875rem",
+                        lineHeight: "1.25rem",
+                      }}>
                         <Stars rating={review.rating} /><span>{review.rating} out of 5</span>
-                      </div>
+                      </Box>
                     )}
                     {!Number.isNaN(date.getTime()) && <time dateTime={review.createdAt} className="text-xs text-muted-foreground">{dateFormat.format(date)}</time>}
-                  </div>
+                  </Box>
                   {review.id && (own || isUserAdmin()) && !editor && (
                     <Button type="button" variant="outline" className={reviewAction}
                       aria-label={own ? undefined : `Edit review by ${author}`} onClick={() => openEditor(review)}>
                       {own ? "Edit your review" : "Edit review"}
                     </Button>
                   )}
-                </div>
+                </Box>
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm">{review.comment}</p>
               </li>
             );
