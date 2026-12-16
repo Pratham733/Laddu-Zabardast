@@ -9,6 +9,7 @@ import (
 )
 
 type OrderItem struct {
+	BoxSize    int                        `bson:"boxSize,omitempty" json:"boxSize,omitempty"`
 	Category   string                     `bson:"category,omitempty" json:"category,omitempty"`
 	InvoiceTax *invoicetax.Classification `bson:"invoiceTax,omitempty" json:"invoiceTax,omitempty"`
 	PackID     string                     `bson:"packId,omitempty" json:"packId,omitempty"`

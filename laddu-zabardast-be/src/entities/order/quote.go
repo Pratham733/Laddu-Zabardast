@@ -18,6 +18,7 @@ type checkoutQuoteRequest struct {
 }
 
 type checkoutQuote struct {
+	State string `json:"-"`
 	invoicepdf.GSTPaise
 	Subtotal      float64  `json:"subtotal"`
 	TotalPaise    int64    `json:"totalPaise"`
@@ -51,8 +52,9 @@ func quoteCheckout(_ http.ResponseWriter, r *http.Request, req checkoutQuoteRequ
 
 func localCheckoutQuote(items []OrderItem, subtotal float64, state, pin string) (*checkoutQuote, error) {
 	pin = strings.TrimSpace(pin)
-	if !delivery.ValidPIN(pin) {
-		return nil, errors.New("enter a valid six-digit Indian PIN code")
+	state, err := delivery.StateForPIN(pin, state)
+	if err != nil {
+		return nil, err
 	}
 	if len(items) == 0 || subtotal <= 0 {
 		return nil, errors.New("check your cart before placing the order")
@@ -70,7 +72,7 @@ func localCheckoutQuote(items []OrderItem, subtotal float64, state, pin string) 
 	days := delivery.Days(pin)
 	tax := gst.IGSTPaise + gst.CGSTPaise + gst.SGSTPaise
 	return &checkoutQuote{
-		GSTPaise: gst, GSTPaiseTotal: tax, Subtotal: subtotal, TotalPaise: int64(math.Round(subtotal*100)) + tax,
+		State: state, GSTPaise: gst, GSTPaiseTotal: tax, Subtotal: subtotal, TotalPaise: int64(math.Round(subtotal*100)) + tax,
 		LineTotals:  lineTotals,
 		Serviceable: true, MinDays: days, MaxDays: days, Offers: []string{},
 	}, nil
