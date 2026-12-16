@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	utils "github.com/Pratham733/laddu-zabardast-be/src"
+	"github.com/Pratham733/laddu-zabardast-be/src/delivery"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -146,10 +147,14 @@ func saveUserAddress(r *http.Request, req AddressRequestPacket, requireExisting 
 		}
 		req.ID = uuid.NewString()
 	}
+	state, err := delivery.StateForPIN(req.PostalCode, req.State)
+	if err != nil {
+		return nil, err
+	}
 	address := Address{
 		ID: req.ID, Label: req.Label, Street: req.Street, City: req.City,
 		Phone: strings.TrimSpace(req.Phone),
-		State: req.State, Country: req.Country, PostalCode: req.PostalCode, IsDefault: req.IsDefault,
+		State: state, Country: req.Country, PostalCode: strings.TrimSpace(req.PostalCode), IsDefault: req.IsDefault,
 	}
 	addresses, err := writeUserAddress(r.Context(), userID, address, requireExisting)
 	if err != nil {

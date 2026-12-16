@@ -2,10 +2,11 @@ package order
 
 import (
 	"errors"
-	"github.com/Pratham733/laddu-zabardast-be/src/email"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Pratham733/laddu-zabardast-be/src/email"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -35,8 +36,8 @@ func validateCreateOrderReq(req CreateOrderRequestPacket) error {
 	if !email.IsMailbox(strings.TrimSpace(req.ShippingDetails.Email)) {
 		return errors.New("enter a valid checkout email address")
 	}
-	if utf8.RuneCountInString(strings.TrimSpace(req.Instructions)) > 500 {
-		return errors.New("order instructions must be at most 500 characters")
+	if utf8.RuneCountInString(strings.TrimSpace(req.Instructions)) > orderInstructionsLimit {
+		return fmt.Errorf("order instructions must be at most %d characters", orderInstructionsLimit)
 	}
 
 	for _, item := range req.Items {

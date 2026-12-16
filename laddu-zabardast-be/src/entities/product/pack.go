@@ -114,6 +114,7 @@ func (p Product) WithPackSize(id string) (Product, error) {
 		}
 		p.SweetenerPrices = prices
 		p.Price = size.Price
+		p.Weight = size.Label
 		p.Name += " (" + size.Label + ")"
 		return p, nil
 	}
