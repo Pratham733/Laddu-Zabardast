@@ -1,6 +1,7 @@
+import Box from "@mui/material/Box";
 import { SearchX } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Box } from "@/components/ui/layout";
+
 
 interface NoResultsProps {
   query: string | null;
@@ -8,11 +9,30 @@ interface NoResultsProps {
 
 export function NoResults({ query }: NoResultsProps) {
   return (
-    <Box className="max-w-xl mx-auto">
-      <Box className="text-center py-12 mt-8 rounded-xl border-2 border-dashed border-muted-foreground/20 bg-background/50 backdrop-blur-sm">
-        <Box className="relative mb-6">
+    <Box sx={{ marginLeft: "auto", marginRight: "auto", maxWidth: "36rem" }}>
+      <Box sx={{
+        marginTop: "2rem",
+        borderRadius: "0.75rem",
+        borderWidth: "2px",
+        borderStyle: "dashed",
+        borderColor: "hsl(var(--muted-foreground) / 0.2)",
+        backgroundColor: "hsl(var(--background) / 0.5)",
+        py: "3rem",
+        textAlign: "center",
+        "--tw-backdrop-blur": "blur(4px)",
+        WebkitBackdropFilter: "var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)",
+        backdropFilter: "var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)",
+      }}>
+        <Box sx={{ position: "relative", marginBottom: "1.5rem" }}>
           <SearchX className="h-16 w-16 mx-auto text-muted-foreground" />
-          <Box className="absolute inset-0 animate-pulse opacity-50 blur-xl">
+          <Box sx={{
+            position: "absolute",
+            inset: "0px",
+            animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+            opacity: 0.5,
+            "--tw-blur": "blur(24px)",
+            filter: "var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)",
+          }}>
             <SearchX className="h-16 w-16 mx-auto text-primary" />
           </Box>
         </Box>

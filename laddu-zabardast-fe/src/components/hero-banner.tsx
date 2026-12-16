@@ -131,7 +131,7 @@ export function HeroCarousel() {
                       "&:hover": {
                         transform: "translateY(-2px)",
                         boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
-                        "& .banner-bg-img": {
+                        "& [data-banner-image]": {
                           transform: "scale(1.05)",
                         },
                       },
@@ -140,7 +140,7 @@ export function HeroCarousel() {
                     {/* Background image */}
                     <Box
                       component="img"
-                      className="banner-bg-img"
+                      data-banner-image=""
                       src={item.imageURL}
                       alt={item.name}
                       onError={(e: React.SyntheticEvent<HTMLImageElement>) => {

@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, RotateCcw } from "lucide-react";
@@ -40,8 +41,16 @@ export function OrderHistoryActions({ orderId, status, onCancelled }: { orderId:
     }
   }
 
-  return <div className="space-y-3 border-t px-4 py-3">
-    <div className="flex flex-wrap gap-2">
+  return <Box sx={{
+    "& > :not([hidden]) ~ :not([hidden])": {
+      marginTop: "0.75rem",
+      marginBottom: "0px",
+    },
+    borderTopWidth: "1px",
+    px: "1rem",
+    py: "0.75rem",
+  }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
       <Button type="button" variant="outline" className="h-11 rounded-xl shadow-none" onClick={() => void run("invoice")} disabled={!!busy}>
         <Download aria-hidden />{busy === "invoice" ? "Preparing invoice…" : "Download invoice"}
       </Button>
@@ -50,7 +59,7 @@ export function OrderHistoryActions({ orderId, status, onCancelled }: { orderId:
       </Button>
       {status.toLowerCase() === "pending" && <Button type="button" variant="outline" className="h-11 rounded-xl text-destructive shadow-none" onClick={() => { setError(""); setConfirm(true); }} disabled={!!busy}>Cancel order</Button>}
       <a href="#store-contact" className="inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground underline">Contact support</a>
-    </div>
+    </Box>
     {!confirm && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <Dialog open={confirm} onOpenChange={open => { if (busy !== "cancel") setConfirm(open); }}>
       <DialogContent className="w-[calc(100%_-_2rem)] rounded-2xl">
@@ -59,18 +68,25 @@ export function OrderHistoryActions({ orderId, status, onCancelled }: { orderId:
           <DialogDescription>You can cancel while the order is pending. If you’ve already paid, contact support about the payment.</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
+        <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "0.5rem" }}>
           <Button type="button" variant="outline" className="h-11" disabled={!!busy} onClick={() => setConfirm(false)}>Keep order</Button>
           <Button type="button" variant="destructive" className="h-11" disabled={!!busy} onClick={() => void run("cancel")}>{busy === "cancel" ? "Cancelling…" : "Confirm cancellation"}</Button>
-        </div>
+        </Box>
       </DialogContent>
     </Dialog>
-    {summary && <div role="status" className="space-y-2 text-sm">
+    {summary && <Box role="status" sx={{
+      "& > :not([hidden]) ~ :not([hidden])": {
+        marginTop: "0.5rem",
+        marginBottom: "0px",
+      },
+      fontSize: "0.875rem",
+      lineHeight: "1.25rem",
+    }}>
       <p>{summary.added > 0
         ? `Added ${summary.added} ${summary.added === 1 ? "item" : "items"} at current prices.`
         : "None of the items in this order are available."}</p>
       {summary.skipped.length > 0 && <p className="break-words text-muted-foreground">Unavailable and skipped: {summary.skipped.join(", ")}.</p>}
       {summary.added > 0 && <Link to="/cart" className="inline-flex min-h-11 items-center font-semibold text-orange-700 underline dark:text-orange-400">View cart</Link>}
-    </div>}
-  </div>;
+    </Box>}
+  </Box>;
 }
