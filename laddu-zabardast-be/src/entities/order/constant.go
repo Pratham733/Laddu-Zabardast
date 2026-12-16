@@ -1,7 +1,8 @@
 package order
 
 const (
-	CollectionOrders = "orders"
+	CollectionOrders       = "orders"
+	orderInstructionsLimit = 500
 
 	OrderStatusPending    = "pending"
 	OrderStatusProcessing = "processing"

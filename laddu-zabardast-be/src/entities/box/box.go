@@ -38,33 +38,29 @@ func ValidateItem(productID string, selection *Selection) error {
 	if productID != "" {
 		return errors.New("a box line cannot also specify a productId")
 	}
-	var limit int
+	var varieties int
 	switch selection.Size {
 	case 9:
-		limit = 3
+		varieties = 3
 	case 16:
-		limit = 4
+		varieties = 4
 	default:
 		return errors.New("box size must be 9 or 16")
 	}
-	if len(selection.Items) > limit {
-		return fmt.Errorf("choose at most %d types for a box of %d", limit, selection.Size)
+	if len(selection.Items) != varieties {
+		return fmt.Errorf("choose exactly %d different varieties for a box of %d", varieties, selection.Size)
 	}
-	remaining := selection.Size
+	pieces := selection.Size / varieties
 	seen := make(map[string]bool, len(selection.Items))
 	for _, component := range selection.Items {
 		id := strings.TrimSpace(component.ProductID)
-		if id == "" || component.Quantity < 1 || component.Quantity > remaining {
-			return errors.New("invalid laddu selection or quantity")
+		if id == "" || component.Quantity != pieces {
+			return fmt.Errorf("choose %d laddus of each variety", pieces)
 		}
 		if seen[id] {
-			return errors.New("combine quantities for the same laddu")
+			return errors.New("choose different laddu varieties")
 		}
 		seen[id] = true
-		remaining -= component.Quantity
-	}
-	if remaining != 0 {
-		return fmt.Errorf("fill the box with exactly %d laddus", selection.Size)
 	}
 	return nil
 }

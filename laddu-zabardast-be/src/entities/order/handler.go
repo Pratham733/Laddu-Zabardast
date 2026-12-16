@@ -3,7 +3,6 @@ package order
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"math"
 	"net/http"
@@ -11,14 +10,10 @@ import (
 	"time"
 
 	utils "github.com/Pratham733/laddu-zabardast-be/src"
-	"github.com/Pratham733/laddu-zabardast-be/src/entities/box"
-	"github.com/Pratham733/laddu-zabardast-be/src/entities/product"
 	"github.com/Pratham733/laddu-zabardast-be/src/entities/user"
-	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func GetOrders(w http.ResponseWriter, r *http.Request) (*GetAllOrdersResponsePacket, error) {
@@ -113,6 +108,7 @@ func CreateOrder(w http.ResponseWriter, r *http.Request, req CreateOrderRequestP
 
 	now := time.Now().UTC()
 	shippingModel := ShippingDetailsPacketToModel(req.ShippingDetails)
+	shippingModel.State = quote.State
 	shippingModel.Email = strings.TrimSpace(shippingModel.Email)
 
 	newOrder := Order{
@@ -187,58 +183,6 @@ func DeleteOrder(w http.ResponseWriter, r *http.Request) (utils.SuccessResponseP
 	}, nil
 }
 
-func GenerateInvoiceHandler(w http.ResponseWriter, r *http.Request) {
-	orderId := strings.TrimSpace(r.URL.Query().Get("orderId"))
-	if err := validateInvoiceOrderId(orderId); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), utils.DefaultTimeout)
-	defer cancel()
-
-	filter, err := orderAccessFilter(r.WithContext(ctx))
-	if err != nil {
-		http.Error(w, "Authentication required", http.StatusUnauthorized)
-		return
-	}
-	filter["_id"] = orderId
-	var invoice issuedInvoice
-	// Archived admin copies remain available if the order is removed from operations.
-	if _, restricted := filter["userId"]; !restricted {
-		err = invoiceCollection().FindOne(ctx, bson.M{"_id": orderId}).Decode(&invoice)
-		if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
-			http.Error(w, "Could not load the invoice", http.StatusServiceUnavailable)
-			return
-		}
-	}
-	if len(invoice.PDF) == 0 {
-		var ord Order
-		err = getCollection().FindOne(ctx, filter).Decode(&ord)
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			http.Error(w, "Order not found", http.StatusNotFound)
-			return
-		}
-		if err == nil {
-			invoice, err = issueInvoice(ctx, ord, time.Now)
-		}
-		if err != nil {
-			log.Printf("issue invoice: %v", err)
-			http.Error(w, "Could not issue the invoice. Please try again.", http.StatusServiceUnavailable)
-			return
-		}
-	}
-
-	pdfData := invoice.PDF
-	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, invoiceFilename(invoice)))
-	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(pdfData)))
-	w.WriteHeader(http.StatusOK)
-	w.Write(pdfData)
-}
-
 func orderAccessFilter(r *http.Request) (bson.M, error) {
 	account, err := user.AuthenticatedUser(r)
 	if err != nil {
@@ -248,60 +192,4 @@ func orderAccessFilter(r *http.Request) (bson.M, error) {
 		return bson.M{}, nil
 	}
 	return bson.M{"userId": account.ID}, nil
-}
-
-func priceOrder(ctx context.Context, items []OrderItemPacket) ([]OrderItem, float64, error) {
-	ids := make([]string, 0, len(items))
-	for _, item := range items {
-		if item.Box != nil {
-			ids = item.Box.AppendProductIDs(ids)
-		} else {
-			ids = append(ids, strings.TrimSpace(item.ProductID))
-		}
-	}
-	catalog, err := product.AvailableByID(ctx, ids)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	priced := make([]OrderItem, 0, len(items))
-	var totalCents float64
-	for _, item := range items {
-		if item.Box != nil {
-			if item.PackID != "" {
-				return nil, 0, fmt.Errorf("invalid custom box line")
-			}
-			custom, err := box.Price(*item.Box, catalog)
-			if err != nil {
-				return nil, 0, err
-			}
-			totalCents += math.Round(custom.Price*100) * float64(item.Quantity)
-			priced = append(priced, OrderItem{
-				ID: custom.ID, Name: custom.Selection.Name(), Category: string(product.TypeLaddu), Quantity: item.Quantity,
-				Price: custom.Price, Box: &custom.Selection, InvoiceTax: invoicetax.CustomBox(),
-			})
-			continue
-		}
-
-		id := strings.TrimSpace(item.ProductID)
-		p, ok := catalog[id]
-		if !ok {
-			return nil, 0, fmt.Errorf("product %s is unavailable", id)
-		}
-		p, err := p.WithPackSize(item.PackID)
-		if err != nil {
-			return nil, 0, err
-		}
-		choice, price, err := p.UnitPrice(item.Sweetener)
-		if err != nil {
-			return nil, 0, err
-		}
-		cents := math.Round(price * 100)
-		totalCents += cents * float64(item.Quantity)
-		priced = append(priced, OrderItem{
-			ID: product.PackLineID(p.ID, item.PackID, choice), ProductID: p.ID, PackID: item.PackID, Name: p.Name, Sweetener: choice,
-			Price: cents / 100, Quantity: item.Quantity, ImageUrl: p.ImageUrl, Category: p.Category, InvoiceTax: invoicetax.ForInvoiceItem(p.InvoiceTax, p.Category, ""),
-		})
-	}
-	return priced, totalCents / 100, nil
 }
