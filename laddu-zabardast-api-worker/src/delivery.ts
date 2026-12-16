@@ -1,3 +1,4 @@
+import { pinPattern } from "../../laddu-zabardast-fe/src/constants/delivery";
 import { currentUser } from "./accounts";
 import { Env, payload, RequestError, str } from "./common";
 import prefixDays from "../../laddu-zabardast-be/src/delivery/delivery-days.json";
@@ -18,8 +19,6 @@ interface Offer {
   amount: number;
   active: boolean;
 }
-
-export const pinPattern = /^[1-9][0-9]{5}$/;
 
 async function deliverySettings(env: Env) {
   const { results } = await env.DB.prepare(

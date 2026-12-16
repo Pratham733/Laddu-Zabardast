@@ -1,3 +1,4 @@
+import { adminUserContacts } from "./admin-user-contacts";
 import { adminRoute } from "./catalog-admin";
 import { reviewRoute } from "./reviews";
 import { googleRoute } from "./google";
@@ -8,7 +9,7 @@ import { accountRoute } from "./accounts";
 import { deliveryRoute } from "./delivery";
 import { storefrontContactRoute } from "./storefront-contact";
 import { getLadduBoxPack } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
-import type { Product } from "./shopping";
+import type { Product } from "./shopping-models";
 async function packets<T = unknown>(statement: D1PreparedStatement): Promise<T[]> {
   const { results } = await statement.all<{ packet: string }>();
   return results.map((row) => JSON.parse(row.packet));
@@ -28,6 +29,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (delivery) return delivery;
   const google = await googleRoute(request, env, pathname);
   if (google) return google;
+  if (pathname === "/admin/user-contacts") return adminUserContacts(request, env);
   const admin = await adminRoute(request, env, pathname);
   if (admin) return admin;
   const review = await reviewRoute(request, env, pathname);
