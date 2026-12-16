@@ -1,6 +1,6 @@
 import { WASI } from "@bjorn3/browser_wasi_shim";
 import module from "../generated/invoice.wasm";
-import type { Order } from "./shopping";
+import type { Order } from "./shopping-models";
 
 interface Renderer {
   memory: WebAssembly.Memory;
