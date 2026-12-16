@@ -2,7 +2,7 @@ import { Zip, ZipPassThrough } from "fflate";
 import { currentUser } from "./accounts";
 import { Env, payload, RequestError, sendEmail, str } from "./common";
 import { renderInvoice } from "./pdf";
-import type { Order } from "./shopping";
+import type { Order } from "./shopping-models";
 
 interface Invoice {
   order_id: string;
