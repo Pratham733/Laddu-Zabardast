@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/Pratham733/laddu-zabardast-be/src/invoicetax"
 )
 
 const (
@@ -125,7 +127,7 @@ func (d *invoiceLayout) startPage() {
 		fmt.Fprint(d.page, "Q\n")
 	}
 	place := strings.TrimSpace(d.order.ShippingDetails.State)
-	if name := stateNames[d.tax.state]; name != "" {
+	if name := invoicetax.StateName(d.tax.state); name != "" {
 		place = d.tax.state + " - " + name
 		if d.tax.state != sellerStateCode {
 			place += " (Inter-State)"
@@ -168,7 +170,7 @@ func (d *invoiceLayout) orderDetails() {
 	address := strings.Join(nonEmpty(addr, shipping.City, shipping.State, postal, shipping.Country), ", ")
 	lines := wrapBlock(nonEmpty(shipping.Name, address, shipping.Email, shipping.Phone), 8, 219)
 	if d.tax.state != "" {
-		lines = append(lines, wrapInvoiceText("State / Code: "+stateNames[d.tax.state]+" / "+d.tax.state, 8, 219)...)
+		lines = append(lines, wrapInvoiceText("State / Code: "+invoicetax.StateName(d.tax.state)+" / "+d.tax.state, 8, 219)...)
 	}
 	first := true
 	for len(lines) != 0 || first {
@@ -256,11 +258,11 @@ func (d *invoiceLayout) itemHeader() {
 
 func (d *invoiceLayout) item(index int, item Item) {
 	tax := d.tax.lines[index-1]
-	title := strings.TrimSpace(item.Name)
-	if title == "" {
-		title = "Item"
+	title, unit := describeItem(item)
+	details := []string{title}
+	if unit != "Box" && item.SweetenerLabel != "" {
+		details = append(details, item.SweetenerLabel)
 	}
-	details := nonEmpty(title, item.SweetenerLabel)
 	if tax.hasRate && (!d.tax.uniform || !d.tax.ratesComplete) {
 		details = append(details, "GST rate: "+rateLabel(tax.rate))
 	}
@@ -270,10 +272,6 @@ func (d *invoiceLayout) item(index int, item Item) {
 		}
 	}
 	lines := wrapBlock(details, 9, itemEdges[2]-itemEdges[1]-12)
-	unit := "PCS"
-	if item.Box != nil {
-		unit = "BOX"
-	}
 	const leading, padding = 13, 10
 	const fullPageCapacity = (invoicePageStart - invoiceItemHeader - minItemY - padding) / leading
 	if height := padding + len(lines)*leading; len(lines) <= fullPageCapacity && d.y-height < minItemY {

@@ -23,6 +23,7 @@ func RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/addresses", utils.WithBodyAndResponse(SaveAddressHandler)).Methods("POST", "PUT", "OPTIONS")
 	r.HandleFunc("/addresses/{id}", utils.WithResponse(DeleteAddressHandler)).Methods("DELETE", "OPTIONS")
 
+	r.HandleFunc("/admin/user-contacts", AdminOnly(utils.WithResponse(getUserContacts))).Methods("GET", "OPTIONS")
 	r.HandleFunc("/admin/users", AdminOnly(utils.WithResponse(GetAppUsers))).Methods("GET", "OPTIONS")
 	r.HandleFunc("/admin/users/{id}", AdminOnly(utils.WithResponse(GetAppUser))).Methods("GET", "OPTIONS")
 	r.HandleFunc("/admin/users/delete/{id}", AdminOnly(utils.WithResponse(DeleteAppUser))).Methods("DELETE", "OPTIONS")

@@ -17,9 +17,13 @@ type Component struct {
 	Name     string
 	Quantity int
 }
-type Box struct{ Items []Component }
+type Box struct {
+	Size  int
+	Items []Component
+}
 type Item struct {
 	Name, SweetenerLabel, Category string
+	BoxSize                        int
 	Quantity                       int
 	Price                          float64
 	Box                            *Box
