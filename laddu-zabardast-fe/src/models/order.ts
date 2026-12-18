@@ -4,6 +4,7 @@ import type { LadduBox } from "./box";
 export interface OrderItem {
   id?: string; 
   productId?: string;
+  category?: string;
   box?: LadduBox;
   sweetener?: Sweetener;
   name: string;

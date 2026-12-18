@@ -2,7 +2,7 @@ import Box from "@mui/material/Box";
 import { layoutMedia } from "@/constants/layout";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, ExternalLink, FileText, LayoutDashboard, ListOrdered, Package, PanelsTopLeft, RefreshCw, Store, Tags, Truck, Users } from "lucide-react";
+import { ArrowRight, ChartColumn, ExternalLink, FileText, LayoutDashboard, ListOrdered, Package, PanelsTopLeft, RefreshCw, Store, Tags, Truck, Users } from "lucide-react";
 import type { Order, Product } from "@/models";
 import type { BannerItem, CreateBannerPayload } from "@/models/banner";
 import { deleteOrder, getOrders, updateOrderStatus, updatePaymentStatus } from "@/routes/orders";
@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from "@/components/store-feedback";
 import { ProductEditor, adminAction } from "@/components/admin/product-editor";
+import { AnalyticsPanel } from "@/components/admin/analytics-panel";
 import { BannerEditor } from "@/components/admin/banner-editor";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { StorefrontPanel } from "@/components/admin/storefront-panel";
@@ -27,6 +28,7 @@ const InvoiceHistoryPanel = lazy(() => import("@/components/admin/invoice-histor
 
 const sections = [
   { value: "overview", label: "Overview", icon: LayoutDashboard },
+  { value: "analytics", label: "Analytics", icon: ChartColumn },
   { value: "orders", label: "Orders", icon: ListOrdered },
   { value: "history", label: "Order History", icon: FileText },
   { value: "products", label: "Products", icon: Package },
@@ -174,6 +176,11 @@ export default function AdminPage() {
             }}>{orders.slice(0, 5).map(order => <button key={order.id} onClick={() => openOrders("all", order.id)} className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-muted/30"><Box sx={{ minWidth: "0px" }}><p className="text-sm font-semibold">{order.shippingDetails?.name || "Customer"}</p><p className="mt-1 text-xs text-muted-foreground">#{order.id?.slice(-8).toUpperCase()} · {formatOrderDate(order.createdAt || order.date)}</p></Box><Box sx={{ display: "flex", alignItems: "center", gap: "0.75rem" }}><span className="text-sm font-semibold tabular-nums">{formatMoney(order.totalAmount)}</span><StatusBadge status={orderStatus(order)} /></Box></button>)}</Box>}
           </section>
         </>}
+      </TabsContent>
+      <TabsContent value="analytics">
+        {loading ? <LoadingState label="Loading sales analytics…" />
+          : errors.orders ? <ErrorState message={errors.orders} onRetry={() => void refresh()} />
+          : section === "analytics" && <AnalyticsPanel orders={orders} products={products} />}
       </TabsContent>
       <TabsContent value="history">
         {section === "history" && <Suspense fallback={<LoadingState label="Opening order history…" />}><InvoiceHistoryPanel /></Suspense>}
