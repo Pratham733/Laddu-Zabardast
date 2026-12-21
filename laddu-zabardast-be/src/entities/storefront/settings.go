@@ -30,6 +30,8 @@ func RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/storefront/settings", user.AdminOnly(utils.WithBodyAndResponse(saveSettings))).Methods("PUT", "OPTIONS")
 	r.HandleFunc("/storefront/enquiries", submitEnquiry).Methods("POST", "OPTIONS")
 	r.HandleFunc("/delivery/quote", utils.WithResponse(localDeliveryQuote)).Methods("GET", "OPTIONS")
+	r.HandleFunc("/admin/{section:delivery|offers}", user.AdminOnly(utils.WithResponse(getStoreRules))).Methods("GET", "OPTIONS")
+	r.HandleFunc("/admin/{section:delivery|offers}", user.AdminOnly(utils.WithBodyAndResponse(saveStoreRules))).Methods("PUT", "OPTIONS")
 }
 
 func localDeliveryQuote(_ http.ResponseWriter, r *http.Request) (map[string]any, error) {
@@ -71,4 +73,38 @@ func saveSettings(_ http.ResponseWriter, r *http.Request, settings Settings) (*S
 		return nil, err
 	}
 	return &settings, nil
+}
+
+type StoreRulesPayload struct {
+	Rules    []bson.M `json:"rules" bson:"rules"`
+	Revision int      `json:"revision" bson:"revision"`
+}
+
+func getStoreRules(_ http.ResponseWriter, r *http.Request) (*StoreRulesPayload, error) {
+	section := mux.Vars(r)["section"]
+	payload := StoreRulesPayload{Rules: []bson.M{}, Revision: 0}
+	err := db.GetCollection(db.DefaultDB, "storefrontSettings").
+		FindOne(r.Context(), bson.M{"_id": section}).Decode(&payload)
+	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, err
+	}
+	if payload.Rules == nil {
+		payload.Rules = []bson.M{}
+	}
+	return &payload, nil
+}
+
+func saveStoreRules(_ http.ResponseWriter, r *http.Request, body StoreRulesPayload) (*StoreRulesPayload, error) {
+	section := mux.Vars(r)["section"]
+	if body.Rules == nil {
+		body.Rules = []bson.M{}
+	}
+	next := StoreRulesPayload{Rules: body.Rules, Revision: body.Revision + 1}
+	_, err := db.GetCollection(db.DefaultDB, "storefrontSettings").UpdateOne(
+		r.Context(), bson.M{"_id": section}, bson.M{"$set": next}, options.UpdateOne().SetUpsert(true),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &next, nil
 }
