@@ -15,6 +15,7 @@ type CartItem struct {
 	SweetenerUnavailable bool                          `bson:"-" json:"sweetenerUnavailable,omitempty"`
 	Sweetener            product.Sweetener             `bson:"sweetener,omitempty" json:"sweetener,omitempty"`
 	Box                  *box.Selection                `bson:"box,omitempty" json:"box,omitempty"`
+	BoxBasePrice         float64                       `bson:"-" json:"boxBasePrice,omitempty"`
 	ID                   string                        `bson:"id" json:"id"`
 	ProductID            string                        `bson:"productId,omitempty" json:"productId,omitempty"`
 	Name                 string                        `bson:"name" json:"name"`

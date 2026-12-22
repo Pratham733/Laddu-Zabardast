@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import { layoutMedia } from "@/constants/layout";
 import { OrderInstructions } from "@/components/order-instructions";
+import { CheckoutJourney } from "@/components/checkout-journey";
 import Link from "next/link";
 import { saveInvoice } from "@/mobile/invoice";
 import { useSearchParams } from "next/navigation";
@@ -92,6 +93,7 @@ export default function OrderConfirmationPage() {
 
   return (
     <main className="container mx-auto px-4 py-8 md:px-6 md:py-12 flex flex-col items-center justify-center min-h-[70vh]">
+      {order && <CheckoutJourney step={4} />}
       {/* Confetti effect triggers on mount */}
       {order && <ConfettiFireworks />}
       <Box

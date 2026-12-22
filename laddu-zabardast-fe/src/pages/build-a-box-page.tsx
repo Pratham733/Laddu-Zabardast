@@ -7,9 +7,10 @@ import Image from "next/image";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button-new";
+import { BoxSweetenerSelect } from "@/components/sweetener-select";
 import { useCart } from "@/hooks";
-import { LADDU_BOX_SIZES, type LadduBoxSize, type Product } from "@/models";
-import { getLadduBoxPack, ladduPiecePriceLabel, ladduPiecesInPaise, LADDU_BOX_VARIETIES } from "@/lib/laddu-box-pricing";
+import { LADDU_BOX_SIZES, type LadduBoxSize, type Product, type Sweetener } from "@/models";
+import { boxSweetenerPack, boxSweetenerTotals, BOX_SWEETENERS, getLadduBoxPack, ladduPiecePriceLabel, LADDU_BOX_VARIETIES } from "@/lib/laddu-box-pricing";
 import { getProducts } from "@/routes/products";
 
 type AvailableLaddu = Product & { id: string };
@@ -26,6 +27,7 @@ export default function BuildABoxPage() {
   const navigate = useNavigate();
   const { addBox, isInitialised } = useCart();
   const [size, setSize] = useState<LadduBoxSize>();
+  const [sweetener, setSweetener] = useState<Sweetener>();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [laddus, setLaddus] = useState<AvailableLaddu[]>([]);
@@ -52,16 +54,25 @@ export default function BuildABoxPage() {
     const pack = getLadduBoxPack(laddu, size);
     return pack ? [{ laddu, pack }] : [];
   });
-  const query = searchTerms(search);
-  const matchingLaddus = pricedLaddus.filter(({ laddu }) => {
-    const keywords = searchTerms([laddu.name, laddu.description, laddu.key, "laddu laddoo"].join(" ")).join(" ");
-    return query.every((term) => keywords.includes(term));
-  });
   const requiredVarieties = size ? LADDU_BOX_VARIETIES[size] : 0;
   const piecesPerVariety = requiredVarieties && size ? size / requiredVarieties : 0;
-  const total = pricedLaddus.reduce((sum, { laddu, pack }) =>
-    selected.includes(laddu.id) ? sum + ladduPiecesInPaise(pack, piecesPerVariety) : sum, 0
-  ) / 100;
+  const selectedLaddus = pricedLaddus.filter(({ laddu }) => selected.includes(laddu.id));
+  const { basePrice, prices } = boxSweetenerTotals(selectedLaddus.map(({ laddu, pack }) => ({
+    product: laddu, pack, quantity: piecesPerVariety,
+  })));
+  const choices = BOX_SWEETENERS.filter(choice =>
+    (!selectedLaddus.length || prices[choice] !== undefined) &&
+    pricedLaddus.filter(({ laddu, pack }) => boxSweetenerPack(laddu, pack, choice)).length >= requiredVarieties
+  );
+  const total = sweetener ? prices[sweetener] ?? 0 : basePrice;
+  const complete = selected.length === requiredVarieties && (!sweetener || prices[sweetener] !== undefined);
+  const query = searchTerms(search);
+  const matchingLaddus = pricedLaddus.flatMap(({ laddu, pack }) => {
+    const keywords = searchTerms([laddu.name, laddu.description, laddu.key, "laddu laddoo"].join(" ")).join(" ");
+    if (!query.every(term => keywords.includes(term))) return [];
+    const selectedPack = sweetener ? boxSweetenerPack(laddu, pack, sweetener) : pack;
+    return selectedPack ? [{ laddu, pack: selectedPack }] : [];
+  });
 
   function toggleVariety(productId: string) {
     setSaveError("");
@@ -71,12 +82,13 @@ export default function BuildABoxPage() {
   }
 
   const addToCart = async () => {
-    if (!size || selected.length !== requiredVarieties || saving) return;
+    if (!size || !complete || saving) return;
     setSaving(true);
     setSaveError("");
     try {
       await addBox({
         size,
+        sweetener,
         items: selected.map(productId => ({ productId, quantity: piecesPerVariety })),
       });
       navigate("/cart");
@@ -109,6 +121,7 @@ export default function BuildABoxPage() {
                 checked={capacity === size}
                 onChange={() => {
                   setSize(capacity);
+                  setSweetener(undefined);
                   setSelected([]);
                   setSaveError("");
                 }}
@@ -136,6 +149,11 @@ export default function BuildABoxPage() {
           </Box>
           {loading && <p role="status" className="py-4">Loading laddus…</p>}
           <p className="mt-3 text-sm text-muted-foreground">Choose {requiredVarieties} different varieties. Each adds {piecesPerVariety} pieces.</p>
+          {choices.length > 0 && <Box sx={{ my: "0.75rem" }}>
+            <BoxSweetenerSelect choices={choices} prices={complete ? prices : undefined} basePrice={basePrice}
+              value={sweetener} disabled={saving} onChange={choice => { setSweetener(choice); setSaveError(""); }} />
+            <p className="mt-1 text-sm text-muted-foreground">Applies to all varieties in the box.</p>
+          </Box>}
           {catalogError && <p role="alert" className="py-4 text-destructive">Could not load laddus. Refresh to try again.</p>}
           {!loading && !catalogError && laddus.length === 0 && <p className="py-4">No boxed laddus are available right now.</p>}
           {!loading && laddus.length > 0 && (
@@ -196,7 +214,7 @@ export default function BuildABoxPage() {
             paddingTop: "1rem",
           }}>
             <p className="font-semibold tabular-nums">Box total ₹{total.toFixed(2)}</p>
-            <Button type="button" disabled={!isInitialised || saving || selected.length !== requiredVarieties} onClick={addToCart}>
+            <Button type="button" disabled={!isInitialised || saving || !complete} onClick={addToCart}>
               {saving ? "Adding box…" : "Add box to cart"}
             </Button>
           </Box>

@@ -10,4 +10,5 @@ export interface CartItem extends Product {
   sweetenerUnavailable?: boolean;
   quantity: number;
   box?: LadduBox;
+  boxBasePrice?: number;
 }

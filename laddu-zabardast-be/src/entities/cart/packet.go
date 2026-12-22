@@ -15,6 +15,7 @@ type CartItemPacket struct {
 	SweetenerUnavailable bool                          `json:"sweetenerUnavailable,omitempty"`
 	Sweetener            product.Sweetener             `json:"sweetener,omitempty"`
 	Box                  *box.Selection                `json:"box,omitempty"`
+	BoxBasePrice         float64                       `json:"boxBasePrice,omitempty"`
 	ID                   string                        `json:"id"`
 	ProductID            string                        `json:"productId,omitempty"`
 	Name                 string                        `json:"name"`
@@ -57,6 +58,7 @@ func CartItemModelToPacket(item CartItem) CartItemPacket {
 		Description:          item.Description,
 		Price:                item.Price,
 		Box:                  item.Box,
+		BoxBasePrice:         item.BoxBasePrice,
 		ImageUrl:             item.ImageUrl,
 		Category:             item.Category,
 		Quantity:             item.Quantity,

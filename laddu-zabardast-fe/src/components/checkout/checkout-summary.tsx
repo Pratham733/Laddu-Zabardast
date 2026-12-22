@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { SweetenerSelect } from "@/components/sweetener-select";
+import { CartSweetenerSelect } from "@/components/sweetener-select";
 import { BoxContents } from "@/components/box-contents";
 import { layoutMedia } from "@/constants/layout";
 import { formatMoney } from "@/lib/store-display";
@@ -17,7 +17,7 @@ type CheckoutSummaryProps = {
   isProcessing: boolean;
   deliveryAmount: string;
   displayedTotal: string;
-  onSweetenerChange: (item: CartItem, choice: Sweetener) => void;
+  onSweetenerChange: (item: CartItem, choice?: Sweetener) => void;
 };
 
 const priceRow = { display: "flex", width: "100%", justifyContent: "space-between" } as const;
@@ -63,8 +63,7 @@ export function CheckoutSummary({
                 </Box>
                 <span className="shrink-0 tabular-nums">{formatMoney(quote ? quote.lineTotalsPaise[index] / 100 : item.price * item.quantity)}</span>
               </Box>
-              {!item.box && <SweetenerSelect product={item} value={item.sweetener} unavailable={item.sweetenerUnavailable}
-                disabled={isProcessing || item.packUnavailable} onChange={choice => onSweetenerChange(item, choice)} />}
+              <CartSweetenerSelect item={item} disabled={isProcessing} onChange={choice => onSweetenerChange(item, choice)} />
             </Box>
           ))}
           {unavailable && <p role="alert" className="pt-3 text-sm text-destructive">Choose an available sweetener or remove the unavailable item from your cart.</p>}

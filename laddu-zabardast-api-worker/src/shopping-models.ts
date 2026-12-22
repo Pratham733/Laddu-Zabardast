@@ -1,4 +1,5 @@
 import type { InvoiceTax } from "./invoice-tax";
+import type { Sweetener } from "../../laddu-zabardast-fe/src/models/product";
 
 export interface Product {
   id: string;
@@ -32,7 +33,8 @@ export interface Line {
   sweetenerPrices?: Record<string, number>;
   sweetenerAddOns?: Record<string, number>;
   sweetenerUnavailable?: boolean;
-  box?: { size: number; items: BoxItem[] };
+  boxBasePrice?: number;
+  box?: { size: number; items: BoxItem[]; sweetener?: Sweetener };
 }
 
 export interface Order {

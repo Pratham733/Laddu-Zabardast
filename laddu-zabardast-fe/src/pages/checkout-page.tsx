@@ -55,6 +55,7 @@ export default function CheckoutPage() {
   const { cart, clearCart, updateSweetener, isInitialised, loadError, retryLoad, syncCart } = useCart();
   const attempt = useRef<{signature: string; id: string} | null>(null);
   const shippingForm = useRef<HTMLFormElement>(null);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
   const params = useSearchParams();
   const buyNow = params.get("buyNow")?.trim() || "";
   const initialSweetener = params.get("sweetener");
@@ -82,6 +83,7 @@ export default function CheckoutPage() {
   }).success && stateForAddress(chosenAddress.postalCode, chosenAddress.state);
   const addressEditable = selectedAddress === "new" || Boolean(chosenAddress && !savedAddressComplete);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
+  const [isPayment, setIsPayment] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -162,6 +164,7 @@ export default function CheckoutPage() {
     : estimate.failed ? "Could not load your checkout total." : "";
   const addressBusy = isProcessing || savingAddress || addressLoading;
   const orderDisabled = addressBusy || orderItems.length === 0 || unavailable;
+  const paymentAddress = isPayment ? form.getValues() : undefined;
 
   useEffect(() => {
     if (!selectedAddress) return;
@@ -175,12 +178,12 @@ export default function CheckoutPage() {
     form.clearErrors(["address", "city", "state", "postalCode", "country", "phone"]);
   }, [selectedAddress, chosenAddress, form, user?.phone]);
 
-  const focusInvalidField = (fields?: readonly string[]) => {
+  const focusInvalidField = (fields: readonly string[]) => {
     requestAnimationFrame(() => {
-      const invalid = shippingForm.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-        'select[aria-invalid="true"]:not(:disabled), input[aria-invalid="true"]:not(:disabled), textarea[aria-invalid="true"]:not(:disabled)',
+      const inputs = shippingForm.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        "select[name]:not(:disabled), input[name]:not(:disabled), textarea[name]:not(:disabled)",
       );
-      const first = Array.from(invalid ?? []).find(field => !fields || fields.includes(field.name));
+      const first = Array.from(inputs ?? []).find(field => fields.includes(field.name));
       if (!first) return;
       first.focus({ preventScroll: true });
       first.scrollIntoView({ block: "center" });
@@ -195,11 +198,20 @@ export default function CheckoutPage() {
     setSelectedAddress(addressId);
   };
 
+  const showPaymentStep = (show: boolean) => {
+    setSubmitError("");
+    setIsPayment(show);
+    requestAnimationFrame(() => {
+      pageHeading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
+  };
+
   const handleSaveAddress = async () => {
     setAddressError("");
     setSubmitError("");
     if (!await form.trigger(addressFields)) {
-      focusInvalidField(addressFields);
+      focusInvalidField(addressFields.filter(field => form.getFieldState(field).invalid));
       return;
     }
     setSavingAddress(true);
@@ -227,11 +239,16 @@ export default function CheckoutPage() {
     if (!checkoutReady || orderDisabled) return;
     if (!quote?.serviceable) {
       if (quote) {
+        setIsPayment(false);
         form.setError("postalCode", { message: "Delivery is unavailable for this PIN code. Choose a different address." });
         focusInvalidField(["postalCode"]);
       } else if (!estimate.loading) {
         setSubmitError("Retry the delivery check to load your order total.");
       }
+      return;
+    }
+    if (!isPayment) {
+      showPaymentStep(true);
       return;
     }
     setIsProcessing(true);
@@ -328,9 +345,9 @@ export default function CheckoutPage() {
       px: "1rem",
       py: "1.5rem",
     }]}>
-      <CheckoutJourney step={2} />
-      <h1 className="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8 text-foreground">
-        Delivery &amp; payment
+      <CheckoutJourney step={isPayment ? 3 : 2} />
+      <h1 ref={pageHeading} tabIndex={-1} className="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8 text-foreground">
+        {isPayment ? "Payment" : "Delivery"}
       </h1>
       <Box sx={{
         display: "grid",
@@ -343,7 +360,7 @@ export default function CheckoutPage() {
           quote={quote}
           subtotal={subtotal}
           unavailable={unavailable}
-          isProcessing={isProcessing}
+          isProcessing={isPayment || isProcessing}
           deliveryAmount={deliveryAmount}
           displayedTotal={displayedTotal}
           onSweetenerChange={(item, choice) => {
@@ -359,7 +376,7 @@ export default function CheckoutPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg sm:text-xl">
-                Shipping Information
+                {isPayment ? "Payment details" : "Shipping Information"}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -367,54 +384,70 @@ export default function CheckoutPage() {
                 <form
                   ref={shippingForm}
                   noValidate
-                  onSubmit={form.handleSubmit(onSubmit, () => { setSubmitError(""); focusInvalidField(); })}
+                  onSubmit={form.handleSubmit(onSubmit, errors => {
+                    setSubmitError("");
+                    setIsPayment(false);
+                    focusInvalidField(Object.keys(errors));
+                  })}
                   className="space-y-4 pb-28 sm:space-y-6 lg:pb-0"
                 >
-                  <CheckoutContactFields processing={isProcessing} addressBusy={addressBusy} />
-                  <SavedAddressSelect addresses={savedAddresses} chosenAddress={chosenAddress}
-                    selectedAddress={selectedAddress} loading={addressLoading} disabled={addressBusy}
-                    onSelect={value => { if (value) { setSelectedAddress(value); setAddressError(""); } }} />
-                  <CheckoutAddressFields disabled={addressBusy} readOnly={!addressEditable} />
+                  <Box hidden={isPayment} className="space-y-4 sm:space-y-6">
+                    <CheckoutContactFields processing={isProcessing} addressBusy={addressBusy} />
+                    <SavedAddressSelect addresses={savedAddresses} chosenAddress={chosenAddress}
+                      selectedAddress={selectedAddress} loading={addressLoading} disabled={addressBusy}
+                      onSelect={value => { if (value) { setSelectedAddress(value); setAddressError(""); } }} />
+                    <CheckoutAddressFields disabled={addressBusy} readOnly={!addressEditable} />
 
-                  <DeliveryEstimate pin={pin} subtotal={subtotal} {...estimate} />
-                  {addressEditable ? (
-                    <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
-                      {savingAddress ? "Saving address…" : chosenAddress ? "Save address corrections" : "Save address and mobile number"}
-                    </Button>
-                  ) : chosenAddress && form.watch("phone").trim() !== (chosenAddress.phone ?? "") && (
-                    <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
-                      {savingAddress ? "Saving mobile number…" : "Save mobile number for this address"}
-                    </Button>
-                  )}
-                  {addressError && <p role="alert" className="text-sm text-destructive">{addressError}</p>}
-
-                  <Separator className="my-4 sm:my-6" />
-
-                  <FormField
-                    control={form.control}
-                    name="instructions"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Order instructions (optional)</FormLabel>
-                        <FormControl>
-                          <Textarea
-                            {...field}
-                            value={field.value ?? ""}
-                            rows={3}
-                            placeholder="For example, pack the boxes separately."
-                            disabled={isProcessing}
-                          />
-                        </FormControl>
-                        <FormDescription>Up to {ORDER_INSTRUCTIONS_LIMIT} characters.</FormDescription>
-                        <FormMessage />
-                      </FormItem>
+                    <DeliveryEstimate pin={pin} subtotal={subtotal} {...estimate} />
+                    {addressEditable ? (
+                      <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
+                        {savingAddress ? "Saving address…" : chosenAddress ? "Save address corrections" : "Save address and mobile number"}
+                      </Button>
+                    ) : chosenAddress && form.watch("phone").trim() !== (chosenAddress.phone ?? "") && (
+                      <Button type="button" variant="outlined" disabled={isProcessing || savingAddress} onClick={handleSaveAddress}>
+                        {savingAddress ? "Saving mobile number…" : "Save mobile number for this address"}
+                      </Button>
                     )}
-                  />
+                    {addressError && <p role="alert" className="text-sm text-destructive">{addressError}</p>}
 
-                  <Separator className="my-4 sm:my-6" />
+                    <Separator className="my-4 sm:my-6" />
 
-                  <CheckoutPayment paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
-                    canPay={quote?.serviceable === true} displayedTotal={displayedTotal} />
+                    <FormField
+                      control={form.control}
+                      name="instructions"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Order instructions (optional)</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              {...field}
+                              value={field.value ?? ""}
+                              rows={3}
+                              placeholder="For example, pack the boxes separately."
+                              disabled={isProcessing}
+                            />
+                          </FormControl>
+                          <FormDescription>Up to {ORDER_INSTRUCTIONS_LIMIT} characters.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                  </Box>
+
+                  {paymentAddress && <>
+                    <Box className="space-y-1 break-words rounded-lg border p-3 text-sm">
+                      <p className="font-semibold">Deliver to {paymentAddress.name}</p>
+                      <p>{paymentAddress.address}, {paymentAddress.city}, {paymentAddress.state} {paymentAddress.postalCode}</p>
+                      <p>{paymentAddress.phone}</p>
+                      <SubmitButton type="button" variant="outline" className="mt-2" disabled={isProcessing}
+                        onClick={() => showPaymentStep(false)}>Edit delivery address</SubmitButton>
+                    </Box>
+                    <fieldset disabled={isProcessing}>
+                      <CheckoutPayment paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
+                        canPay={quote?.serviceable === true} displayedTotal={displayedTotal} />
+                    </fieldset>
+                  </>}
 
                   <Box sx={{
                     position: "fixed",
@@ -438,10 +471,12 @@ export default function CheckoutPage() {
                     {estimate.failed ? <p role="status" className="text-center text-sm text-muted-foreground">
                       Couldn’t check delivery. <button type="button" className="underline" onClick={estimate.retry}>Retry delivery check</button>
                     </p> : deliveryStatus && <p role="status" className="text-center text-sm text-muted-foreground">{deliveryStatus}</p>}
-                    <SubmitButton type="submit" className="min-h-12 w-full whitespace-normal text-base" disabled={orderDisabled}>
+                    <SubmitButton type="submit" className="min-h-12 w-full whitespace-normal text-base"
+                      disabled={orderDisabled || estimate.loading || (isPayment && !quote?.serviceable)}>
                       {isProcessing ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Placing order…</>
-                        : paymentMethod === "upi" && quote?.serviceable ? `Confirm UPI payment · ${displayedTotal}`
-                        : quote?.serviceable ? `Place order · ${displayedTotal}` : "Review delivery details"}
+                        : !isPayment ? "Continue to payment"
+                        : paymentMethod === "upi" ? `Confirm UPI payment · ${displayedTotal}`
+                        : `Place order · ${displayedTotal}`}
                     </SubmitButton>
                   </Box>
                 </form>

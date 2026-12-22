@@ -7,7 +7,7 @@ import { ArrowRight, ArrowLeft, Minus, Package, Plus, Trash2, Truck } from "luci
 import { useCart, toast } from "@/hooks";
 import { Button } from "@/components/ui/button-new";
 import { Input } from "@/components/ui/input";
-import { SweetenerSelect } from "@/components/sweetener-select";
+import { CartSweetenerSelect } from "@/components/sweetener-select";
 import { BoxContents } from "@/components/box-contents";
 import { CheckoutJourney } from "@/components/checkout-journey";
 import { EmptyState, ErrorState, LoadingState } from "@/components/store-feedback";
@@ -42,7 +42,7 @@ export default function CartPage() {
   const total = getCartTotal();
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   const unavailable = cart.some(item => item.packUnavailable || item.sweetenerUnavailable);
-  const checkoutLabel = "Continue to delivery & payment";
+  const checkoutLabel = "Continue to delivery";
   const checkoutClass = "min-h-11 whitespace-normal rounded-lg bg-orange-700 px-3 text-center text-white hover:bg-orange-800";
   const checkout = unavailable
     ? <Button className={checkoutClass} disabled>{checkoutLabel}</Button>
@@ -113,8 +113,9 @@ export default function CartPage() {
               justifyContent: "space-between",
               gap: "0.75rem",
             }}><QuantityControl name={item.name} quantity={item.quantity} onChange={value => updateQuantity(item.id, value)} /><p className="font-semibold tabular-nums">{formatMoney(item.price * item.quantity)}</p></Box>
-            {!item.box && <Box sx={{ marginTop: "0.75rem" }}><SweetenerSelect product={item} value={item.sweetener}
-              unavailable={item.sweetenerUnavailable} disabled={item.packUnavailable} onChange={choice => updateSweetener(item.id, choice)} /></Box>}
+            <Box sx={{ "&:not(:empty)": { marginTop: "0.75rem" } }}>
+              <CartSweetenerSelect item={item} onChange={choice => updateSweetener(item.id, choice)} />
+            </Box>
             {item.packUnavailable && <p className="mt-2 text-sm text-destructive">This size is no longer available.</p>}
           </article>)}</Box>
           <Button variant="ghost" className="mt-3 h-11 text-destructive" onClick={() => setConfirmClear(true)}><Trash2 />Clear cart</Button>

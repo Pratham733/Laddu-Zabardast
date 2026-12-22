@@ -1,6 +1,7 @@
 package box
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -34,6 +35,19 @@ func TestPrice(t *testing.T) {
 	second, err := Price(Selection{Size: 9, Items: items}, catalog)
 	if err != nil || first.ID != second.ID {
 		t.Fatalf("changing selection order changed box identity: %+v, %v", second, err)
+	}
+
+	for _, item := range items {
+		variety := catalog[item.ProductID]
+		variety.SweetenerPrices = map[product.Sweetener]float64{product.Honey: variety.Price + 90}
+		catalog[item.ProductID] = variety
+	}
+	honey, err := Price(Selection{Size: 9, Items: items, Sweetener: product.Honey}, catalog)
+	if err != nil || honey.Price != 840 || honey.BasePrice != first.Price || honey.ID == first.ID {
+		t.Fatalf("unexpected honey box: %+v, %v", honey, err)
+	}
+	if _, err := Price(Selection{Size: 9, Items: items, Sweetener: product.SugarFree}, catalog); !errors.Is(err, ErrSweetenerUnavailable) {
+		t.Fatalf("expected unavailable sweetener, got %v", err)
 	}
 
 	large, err := Price(Selection{Size: 16, Items: []Component{{ProductID: "besan", Quantity: 4}, {ProductID: "coconut", Quantity: 4}, {ProductID: "til", Quantity: 4}, {ProductID: "pista", Quantity: 4}}}, catalog)

@@ -23,7 +23,7 @@ interface CartContextType {
   syncCart: () => Promise<CartItem[]>;
   reorder: (orderId: string, requestId: string) => Promise<ReorderResult>;
   addToCart: (product: Product, choice?: Sweetener, pack?: PackSize) => void;
-  updateSweetener: (lineId: string, choice: Sweetener) => void;
+  updateSweetener: (lineId: string, choice?: Sweetener) => void;
   addBox: (box: LadduBox) => Promise<void>;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -49,6 +49,7 @@ function readGuestCart(): CartItem[] {
 function matchesBox(item: CartItem, box: LadduBox): boolean {
   const existing = item.box;
   return existing?.size === box.size &&
+    existing.sweetener === box.sweetener &&
     existing.items.length === box.items.length &&
     box.items.every((choice) => existing.items.some((stored) =>
       stored.productId === choice.productId && stored.quantity === choice.quantity
@@ -199,16 +200,21 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     });
   };
 
-  const updateSweetener = (lineId: string, choice: Sweetener) => {
+  const updateSweetener = (lineId: string, choice?: Sweetener) => {
     if (reorderBusy.current) return;
     setCart(current => {
       const line = current.find(item => item.id === lineId);
-      if (!line || line.box) return current;
-      const next = priceProductLine(line, line.quantity, choice);
-      const matching = current.find(item => item.id === next.id && item !== line);
+      if (!line) return current;
+      const box = line.box ? { ...line.box, sweetener: choice } : undefined;
+      const boxPrice = choice ? line.sweetenerPrices?.[choice] : line.boxBasePrice;
+      if (box && boxPrice === undefined) return current;
+      const next = box && boxPrice !== undefined
+        ? { ...line, box, price: boxPrice, sweetener: choice, sweetenerUnavailable: false }
+        : priceProductLine(line, line.quantity, choice);
+      const matching = current.find(item => item !== line && (box ? matchesBox(item, box) : item.id === next.id));
       if (!matching) return current.map(item => item === line ? next : item);
       return current.filter(item => item !== line).map(item =>
-        item === matching ? { ...next, quantity: next.quantity + matching.quantity } : item);
+        item === matching ? { ...next, id: matching.id, quantity: next.quantity + matching.quantity } : item);
     });
   };
 

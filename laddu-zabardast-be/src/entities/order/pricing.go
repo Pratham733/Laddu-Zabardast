@@ -74,6 +74,6 @@ func priceCustomBoxLine(item OrderItemPacket, catalog map[string]product.Product
 	}
 	return OrderItem{
 		ID: custom.ID, Name: custom.Selection.Name(), Category: string(product.TypeLaddu), Quantity: item.Quantity,
-		Price: custom.Price, Box: &custom.Selection, InvoiceTax: invoicetax.CustomBox(),
+		Price: custom.Price, Box: &custom.Selection, Sweetener: custom.Selection.Sweetener, InvoiceTax: invoicetax.CustomBox(),
 	}, nil
 }

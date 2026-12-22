@@ -296,12 +296,14 @@ try {
   const newId = (await created.json()).product.id;
   const coconutResponse = await postJson("/products/create", {
     name: "Coconut", category: "laddu", price: 750, weight: "Box of 9", imageUrl: "/example.jpg",
+    sweetenerPrices: { honey: 810 },
   }, session);
   assert.equal(coconutResponse.status, 201);
   const coconutId = (await coconutResponse.json()).product.id;
   async function addBoxVariety(name, price) {
     const response = await postJson("/products/create", {
       name, category: "laddu", price, weight: "Box of 9", imageUrl: "/example.jpg",
+      sweetenerPrices: { honey: price + 90 },
     }, session);
     assert.equal(response.status, 201);
     return (await response.json()).product.id;
@@ -323,7 +325,39 @@ try {
   };
   const mixedOrder = await postJson("/create-order", custom, other.token);
   assert.equal(mixedOrder.status, 201, await mixedOrder.clone().text());
-  assert.equal((await mixedOrder.json()).order.items[0].price, 750);
+  const defaultBox = (await mixedOrder.json()).order.items[0];
+  assert.equal(defaultBox.price, 750);
+  const honeyBox = { box: { ...custom.items[0].box, sweetener: "honey" }, quantity: 1 };
+  const cartPath = "/cart/" + other.user.id;
+  const savedBoxes = await api.fetch(cartPath, {
+    method: "PUT", headers: { ...otherHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [custom.items[0], honeyBox] }),
+  });
+  assert.equal(savedBoxes.status, 200, await savedBoxes.clone().text());
+  const reloadedBoxes = await (await api.fetch(cartPath, { headers: otherHeaders })).json();
+  const [defaultLine, honeyLine] = reloadedBoxes.items;
+  assert.equal(defaultLine.id, defaultBox.id);
+  assert.notEqual(honeyLine.id, defaultLine.id);
+  assert.equal(honeyLine.price, 823.33);
+  assert.equal(honeyLine.boxBasePrice, 750);
+  assert.equal(honeyLine.sweetener, "honey");
+  const honeyQuote = await postJson("/checkout/quote", {
+    pin: custom.shippingDetails.postalCode, state: custom.shippingDetails.state, items: [honeyBox],
+  }, other.token);
+  assert.equal(honeyQuote.status, 200, await honeyQuote.clone().text());
+  const { totalPaise } = await honeyQuote.json();
+  const honeyOrder = await postJson("/create-order", {
+    ...custom, requestId: randomUUID(), items: [honeyBox], totalAmount: totalPaise / 100,
+  }, other.token);
+  assert.equal(honeyOrder.status, 201, await honeyOrder.clone().text());
+  const orderedHoney = await honeyOrder.json();
+  assert.equal(orderedHoney.order.items[0].box.sweetener, "honey");
+  const reorderedHoney = await postJson("/orders/" + orderedHoney.orderId + "/reorder", { requestId: randomUUID() }, other.token);
+  assert.equal(reorderedHoney.status, 200, await reorderedHoney.clone().text());
+  assert.equal((await reorderedHoney.json()).items.find(line => line.id === honeyLine.id).quantity, 2);
+  assert.equal((await postJson("/create-order", {
+    ...custom, requestId: randomUUID(), items: [{ ...honeyBox, box: { ...honeyBox.box, sweetener: "sugarfree" } }],
+  }, other.token)).status, 400);
   const withCustomBox = (size, items, totalAmount) => ({
     ...custom, requestId: randomUUID(), totalAmount, items: [{ quantity: 1, box: { size, items } }],
   });

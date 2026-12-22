@@ -3,7 +3,7 @@ import { customBoxInvoiceTax } from "./invoice-tax";
 import { orderItemQuantity, orderItemRecord } from "./order-item-validation";
 import type { BoxItem, Line, Product } from "./shopping-models";
 import { invoiceTaxForProduct } from "../../laddu-zabardast-fe/src/lib/invoice-gst";
-import { boxPieceCount, getLadduBoxPack, ladduPiecesInPaise, LADDU_BOX_VARIETIES } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
+import { boxPieceCount, boxSweetenerTotals, BOX_SWEETENERS, getLadduBoxPack, LADDU_BOX_VARIETIES } from "../../laddu-zabardast-fe/src/lib/laddu-box-pricing";
 
 async function loadCatalog(env: Env, inputs: Record<string, unknown>[]) {
   const ids = new Set<string>();
@@ -31,11 +31,13 @@ async function loadCatalog(env: Env, inputs: Record<string, unknown>[]) {
 }
 
 async function priceCustomBox(
-  env: Env, input: Record<string, unknown>, catalog: Map<string, Product>, count: number
+  env: Env, input: Record<string, unknown>, catalog: Map<string, Product>, count: number, refresh: boolean
 ): Promise<Line> {
-  if (input.productId || input.sweetener || input.packId)
-    throw new RequestError("invalid custom box line");
   const selection = orderItemRecord(input.box);
+  if (input.productId || input.packId || (input.sweetener && input.sweetener !== selection.sweetener))
+    throw new RequestError("invalid custom box line");
+  const sweetener = BOX_SWEETENERS.find(choice => choice === selection.sweetener);
+  if (selection.sweetener !== undefined && !sweetener) throw new RequestError("Invalid box sweetener");
   const size = selection.size;
   if ((size !== 9 && size !== 16) || !Array.isArray(selection.items)) {
     throw new RequestError("Choose a box of 9 or 16 laddus");
@@ -46,7 +48,7 @@ async function priceCustomBox(
     throw new RequestError(`Choose exactly ${varieties} different varieties for a box of ${size}`);
   }
   const components: BoxItem[] = [];
-  let cents = 0;
+  const contents: Parameters<typeof boxSweetenerTotals>[0] = [];
   for (const raw of selection.items) {
     const component = orderItemRecord(raw);
     const product = catalog.get(str(component.productId));
@@ -61,8 +63,12 @@ async function priceCustomBox(
       name: product.name,
       quantity: amount,
     });
-    cents += ladduPiecesInPaise(pack, amount);
+    contents.push({ product, pack, quantity: amount });
   }
+  const { basePrice, prices } = boxSweetenerTotals(contents);
+  const selectedPrice = sweetener ? prices[sweetener] : basePrice;
+  if (selectedPrice === undefined && !refresh)
+    throw new RequestError("The selected sweetener is unavailable for one or more laddus in this box");
   components.sort((a, b) => (a.productId < b.productId ? -1 : 1));
   const key =
     size +
@@ -77,15 +83,19 @@ async function priceCustomBox(
           c.quantity +
           ";"
       )
-      .join("");
+      .join("") + (sweetener ? "sweetener:" + sweetener : "");
   return {
     id: "box-" + (await digest(key)),
     quantity: count,
-    price: cents / 100,
+    price: selectedPrice ?? (typeof input.price === "number" ? input.price : basePrice),
+    boxBasePrice: basePrice,
     category: "laddu",
     name: "Custom Laddu Box (" + size + ")",
     invoiceTax: customBoxInvoiceTax(env),
-    box: { size, items: components },
+    sweetener,
+    sweetenerPrices: prices,
+    sweetenerUnavailable: selectedPrice === undefined || undefined,
+    box: { size, items: components, sweetener },
   };
 }
 
@@ -150,7 +160,7 @@ export async function priceItems(
     try {
       const count = orderItemQuantity(input.quantity);
       const line = input.box
-        ? await priceCustomBox(env, input, catalog, count)
+        ? await priceCustomBox(env, input, catalog, count, refresh)
         : priceProduct(input, catalog, count, refresh);
       priced.push(line);
     } catch (error) {

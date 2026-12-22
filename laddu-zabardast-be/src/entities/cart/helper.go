@@ -2,6 +2,7 @@ package cart
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -41,13 +42,18 @@ func priceCartLine(item CartItem, catalog map[string]product.Product, requireAva
 			return CartItem{}, fmt.Errorf("invalid custom box line")
 		}
 		priced, err := box.Price(*item.Box, catalog)
-		if err != nil {
+		unavailable := errors.Is(err, box.ErrSweetenerUnavailable)
+		if err != nil && (requireAvailable || !unavailable) {
 			return CartItem{}, err
+		}
+		if unavailable && item.Price > 0 {
+			priced.Price = item.Price
 		}
 		return CartItem{
 			ID: priced.ID, Name: priced.Selection.Name(), Quantity: item.Quantity,
 			Price: priced.Price, Category: string(product.TypeLaddu), Box: &priced.Selection,
-			InvoiceTax: invoicetax.CustomBox(),
+			BoxBasePrice: priced.BasePrice, Sweetener: priced.Selection.Sweetener, SweetenerPrices: priced.SweetenerPrices,
+			SweetenerUnavailable: unavailable, InvoiceTax: invoicetax.CustomBox(),
 		}, nil
 	}
 

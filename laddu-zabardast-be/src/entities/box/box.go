@@ -18,9 +18,12 @@ type Component struct {
 }
 
 type Selection struct {
-	Size  int         `bson:"size" json:"size"`
-	Items []Component `bson:"items" json:"items"`
+	Size      int               `bson:"size" json:"size"`
+	Items     []Component       `bson:"items" json:"items"`
+	Sweetener product.Sweetener `bson:"sweetener,omitempty" json:"sweetener,omitempty"`
 }
+
+var ErrSweetenerUnavailable = errors.New("the selected sweetener is unavailable for one or more laddus in this box")
 
 func (s Selection) Name() string {
 	return fmt.Sprintf("Custom Laddu Box (%d)", s.Size)
@@ -37,6 +40,9 @@ func ValidateItem(productID string, selection *Selection) error {
 	}
 	if productID != "" {
 		return errors.New("a box line cannot also specify a productId")
+	}
+	if selection.Sweetener != "" && selection.Sweetener.Label() == "" {
+		return errors.New("invalid box sweetener")
 	}
 	var varieties int
 	switch selection.Size {
@@ -73,9 +79,11 @@ func (s Selection) AppendProductIDs(ids []string) []string {
 }
 
 type PricedSelection struct {
-	ID        string
-	Selection Selection
-	Price     float64
+	ID              string
+	Selection       Selection
+	Price           float64
+	BasePrice       float64
+	SweetenerPrices map[product.Sweetener]float64
 }
 
 func Price(selection Selection, catalog map[string]product.Product) (PricedSelection, error) {
@@ -84,6 +92,9 @@ func Price(selection Selection, catalog map[string]product.Product) (PricedSelec
 	}
 	items := make([]Component, 0, len(selection.Items))
 	var cents float64
+	options := map[product.Sweetener]float64{
+		product.Standard: 0, product.Jaggery: 0, product.Honey: 0, product.SugarFree: 0,
+	}
 	for _, component := range selection.Items {
 		id := strings.TrimSpace(component.ProductID)
 		p, ok := catalog[id]
@@ -91,7 +102,23 @@ func Price(selection Selection, catalog map[string]product.Product) (PricedSelec
 		if !ok || !p.Available || count == 0 {
 			return PricedSelection{}, fmt.Errorf("laddu %s is unavailable for custom boxes", id)
 		}
-		cents += math.Round(math.Round(price*100) * float64(component.Quantity) / float64(count))
+		quantity := float64(component.Quantity)
+		packCents := math.Round(price * 100)
+		cents += math.Round(packCents * quantity / float64(count))
+		variants := p.Options()
+		base := variants[product.Standard]
+		if base == 0 {
+			base = variants[product.Jaggery]
+		}
+		for choice := range options {
+			variant, available := variants[choice]
+			adjusted := packCents + math.Round(variant*100) - math.Round(base*100)
+			if !available || adjusted <= 0 {
+				delete(options, choice)
+			} else {
+				options[choice] += math.Round(adjusted * quantity / float64(count))
+			}
+		}
 		items = append(items, Component{ProductID: id, Quantity: component.Quantity, Name: p.Name})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ProductID < items[j].ProductID })
@@ -100,9 +127,25 @@ func Price(selection Selection, catalog map[string]product.Product) (PricedSelec
 	for _, item := range items {
 		fmt.Fprintf(key, "%d:%s:%d;", len(item.ProductID), item.ProductID, item.Quantity)
 	}
-	return PricedSelection{
-		ID:        fmt.Sprintf("box-%x", key.Sum(nil)),
-		Selection: Selection{Size: selection.Size, Items: items},
-		Price:     cents / 100,
-	}, nil
+	if selection.Sweetener != "" {
+		fmt.Fprint(key, "sweetener:", selection.Sweetener)
+	}
+	priced := PricedSelection{
+		ID:              fmt.Sprintf("box-%x", key.Sum(nil)),
+		Selection:       Selection{Size: selection.Size, Items: items, Sweetener: selection.Sweetener},
+		Price:           cents / 100,
+		BasePrice:       cents / 100,
+		SweetenerPrices: options,
+	}
+	for choice := range options {
+		options[choice] /= 100
+	}
+	if selection.Sweetener != "" {
+		price, ok := options[selection.Sweetener]
+		if !ok {
+			return priced, ErrSweetenerUnavailable
+		}
+		priced.Price = price
+	}
+	return priced, nil
 }
